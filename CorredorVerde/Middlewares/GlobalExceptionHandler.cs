@@ -25,10 +25,9 @@ namespace CorredorVerde.Middlewares
         {
             var (status, titulo, detalhe) = ex switch
             {
-                ValidacaoException      => (StatusCodes.Status400BadRequest, "Requisição inválida", ex.Message),
-                NaoEncontradoException  => (StatusCodes.Status404NotFound, "Recurso não encontrado", ex.Message),
-                ConflitoException       => (StatusCodes.Status409Conflict, "Conflito", ex.Message),
-                RegraDeNegocioException => (StatusCodes.Status422UnprocessableEntity, "Regra de negócio violada", ex.Message),
+                ValidacaoException     => (StatusCodes.Status400BadRequest, "Requisição inválida", ex.Message),
+                NaoEncontradoException => (StatusCodes.Status404NotFound, "Recurso não encontrado", ex.Message),
+                ConflitoException      => (StatusCodes.Status409Conflict, "Conflito", ex.Message),
 
                 // Qualquer outra coisa é bug: mensagem genérica, NUNCA ex.Message (pode vazar detalhes internos)
                 _ => (StatusCodes.Status500InternalServerError, "Erro inesperado", "Ocorreu um erro inesperado. Tente novamente mais tarde.")
