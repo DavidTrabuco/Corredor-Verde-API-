@@ -54,9 +54,7 @@ namespace CorredorVerde.Application.Service
                 _log.Registrar(new[] { "RN15", "UC03" },
                     $"{v.Id} é a viatura livre mais perto de {local} ({Quarteiroes(escolhida.Distancia)}{(outras.Length > 0 ? "; " + outras : "")}){origemDaViatura}.");
 
-                // Quem voltava para a base larga a rota de volta
-                if (v.Modo == ModoViatura.Retorno)
-                    v.Rota = new List<PassoRota>();
+                // Quem voltava para a base ou estava sem caminho começa do zero: a rota de volta é trocada pela do trecho 1 em IniciarTrecho
                 v.SemRota = false;
 
                 _cidade.SeqOcorrencia++;
