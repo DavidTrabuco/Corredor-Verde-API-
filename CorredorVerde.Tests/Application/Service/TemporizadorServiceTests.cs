@@ -46,7 +46,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-01 chegou ao local e começou o atendimento
             var cenario = CidadeFactory.Criar();
-            var bombeiros = cenario.ColocarEmEmergencia("BOM-01", de: "C15", ate: "C15", criticidade: 2);
+            var bombeiros = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C15", ate: "C15", criticidade: 2);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
             cenario.Frota.ChegouAoDestino(bombeiros);
 
@@ -66,7 +66,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: a coluna inteira de C3, C8, C13 e C18 está em falha, então AMB-01 fica sem rota
             var cenario = CidadeFactory.Criar();
             cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
             Assert.True(ambulancia.SemRota);
 

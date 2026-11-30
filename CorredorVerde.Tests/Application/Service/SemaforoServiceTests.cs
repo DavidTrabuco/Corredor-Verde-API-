@@ -12,8 +12,8 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: em C7, duas viaturas pedem corredor em direções diferentes
             var cenario = CidadeFactory.Criar();
-            cenario.Reservar("C7", "AMB-01", Eixo.NS, criticidade: 2, ordem: 1);
-            cenario.Reservar("C7", "BOM-01", Eixo.LO, criticidade: 1, ordem: 2);
+            cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.NS, criticidade: 2, ordem: 1);
+            cenario.Reservar("C7", IdsDasViaturas.BombeirosPatrulha, Eixo.LO, criticidade: 1, ordem: 2);
             var vezesComDoisVerdes = 0;
 
             // Act: 36.000 passos de 0,1 s = 1 hora
@@ -36,7 +36,7 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.SemaforoComeca("C7", Eixo.NS);
 
             // Act: chega uma ambulância pelo Leste-Oeste
-            cenario.Reservar("C7", "AMB-01", Eixo.LO, criticidade: 1, ordem: 1);
+            cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 1, ordem: 1);
             cenario.Semaforo.Atualizar(cenario.PegarCruzamento("C7"));
 
             // Assert: na hora, o Norte-Sul vai para amarelo (não pula direto para vermelho)
@@ -88,10 +88,10 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.SemaforoComeca("C7", Eixo.NS);
 
             // Act
-            var noVerde = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, "AMB-01");
-            var noVermelho = cenario.Semaforo.PodeAtravessar("C7", Eixo.LO, "AMB-01");
+            var noVerde = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, IdsDasViaturas.AmbulanciaPatrulha);
+            var noVermelho = cenario.Semaforo.PodeAtravessar("C7", Eixo.LO, IdsDasViaturas.AmbulanciaPatrulha);
             cenario.PegarCruzamento("C7").Semaforo.EmAmarelo = true;
-            var noAmarelo = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, "AMB-01");
+            var noAmarelo = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, IdsDasViaturas.AmbulanciaPatrulha);
 
             // Assert
             Assert.True(noVerde.Pode);
@@ -109,7 +109,7 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.ColocarEmFalha("C7");
 
             // Act
-            var resposta = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, "AMB-01");
+            var resposta = cenario.Semaforo.PodeAtravessar("C7", Eixo.NS, IdsDasViaturas.AmbulanciaPatrulha);
 
             // Assert
             Assert.True(resposta.Pode);
@@ -150,15 +150,15 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.Null(cenario.Semaforo.Vencedor(c13));
 
             // Act + Assert: criticidade 1 vence a 2, mesmo registrada depois
-            cenario.Reservar("C13", "AMB-01", Eixo.LO, criticidade: 2, ordem: 1);
-            cenario.Reservar("C13", "BOM-01", Eixo.NS, criticidade: 1, ordem: 2);
-            Assert.Equal("BOM-01", cenario.Semaforo.Vencedor(c13)?.ViaturaId);
+            cenario.Reservar("C13", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 2, ordem: 1);
+            cenario.Reservar("C13", IdsDasViaturas.BombeirosPatrulha, Eixo.NS, criticidade: 1, ordem: 2);
+            Assert.Equal(IdsDasViaturas.BombeirosPatrulha, cenario.Semaforo.Vencedor(c13)?.ViaturaId);
 
             // Act + Assert: com as duas em criticidade 2, vence a ordem 1
             c13.Reservas.Clear();
-            cenario.Reservar("C13", "BOM-01", Eixo.NS, criticidade: 2, ordem: 2);
-            cenario.Reservar("C13", "AMB-01", Eixo.LO, criticidade: 2, ordem: 1);
-            Assert.Equal("AMB-01", cenario.Semaforo.Vencedor(c13)?.ViaturaId);
+            cenario.Reservar("C13", IdsDasViaturas.BombeirosPatrulha, Eixo.NS, criticidade: 2, ordem: 2);
+            cenario.Reservar("C13", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 2, ordem: 1);
+            Assert.Equal(IdsDasViaturas.AmbulanciaPatrulha, cenario.Semaforo.Vencedor(c13)?.ViaturaId);
         }
 
         [Fact(DisplayName = "RN06 · Com corredor, o verde vai para a direção da viatura e fica parado ali")]
@@ -168,7 +168,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: C7 verde para Norte-Sul; a ambulância vem pelo Leste-Oeste
             var cenario = CidadeFactory.Criar();
             cenario.SemaforoComeca("C7", Eixo.NS);
-            cenario.Reservar("C7", "AMB-01", Eixo.LO, criticidade: 1, ordem: 1);
+            cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 1, ordem: 1);
 
             // Act + Assert: depois dos 2 s de amarelo, o verde é do Leste-Oeste
             cenario.Avancar(2.1);
@@ -186,11 +186,11 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: C7 em corredor para o Leste-Oeste
             var cenario = CidadeFactory.Criar();
             cenario.SemaforoComeca("C7", Eixo.NS);
-            cenario.Reservar("C7", "AMB-01", Eixo.LO, criticidade: 1, ordem: 1);
+            cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 1, ordem: 1);
             cenario.Avancar(2.1);
 
             // Act
-            var liberou = cenario.Semaforo.Liberar(cenario.PegarCruzamento("C7"), "AMB-01");
+            var liberou = cenario.Semaforo.Liberar(cenario.PegarCruzamento("C7"), IdsDasViaturas.AmbulanciaPatrulha);
             cenario.Avancar(10.2);
 
             // Assert: sem reserva, depois de 10 s (8 verde + 2 amarelo) a vez volta ao Norte-Sul

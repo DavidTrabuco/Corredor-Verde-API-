@@ -19,10 +19,10 @@ namespace CorredorVerde.Tests.Application.Service
             var ocorrencia = cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
 
             // Assert: vai a AMB-01, AMB-02 continua livre na base, e o log explica a escolha
-            Assert.Equal("AMB-01", ocorrencia.ViaturaId);
-            Assert.Equal(ModoViatura.Emergencia, cenario.PegarViatura("AMB-01").Modo);
-            Assert.Equal(ModoViatura.Reserva, cenario.PegarViatura("AMB-02").Modo);
-            Assert.Equal("C11", cenario.PegarViatura("AMB-02").Cruzamento);
+            Assert.Equal(IdsDasViaturas.AmbulanciaPatrulha, ocorrencia.ViaturaId);
+            Assert.Equal(ModoViatura.Emergencia, cenario.PegarViatura(IdsDasViaturas.AmbulanciaPatrulha).Modo);
+            Assert.Equal(ModoViatura.Reserva, cenario.PegarViatura(IdsDasViaturas.AmbulanciaReserva).Modo);
+            Assert.Equal("C11", cenario.PegarViatura(IdsDasViaturas.AmbulanciaReserva).Cruzamento);
             Assert.Single(cenario.Cidade.Ocorrencias);
             Assert.True(cenario.LogTem("AMB-01 é a viatura livre mais perto de C15 (4 quarteirões; AMB-02 a 4 quarteirões)."));
         }
@@ -34,13 +34,13 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-02 (reserva) está em C14, ao lado do local; AMB-01 está na base (C11)
             var cenario = CidadeFactory.Criar();
-            cenario.PegarViatura("AMB-02").Cruzamento = "C14";
+            cenario.PegarViatura(IdsDasViaturas.AmbulanciaReserva).Cruzamento = "C14";
 
             // Act: emergência em C15
             var ocorrencia = cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
 
             // Assert: vai a AMB-02, que sai da reserva
-            Assert.Equal("AMB-02", ocorrencia.ViaturaId);
+            Assert.Equal(IdsDasViaturas.AmbulanciaReserva, ocorrencia.ViaturaId);
             Assert.True(cenario.LogTem("AMB-02 é a viatura livre mais perto de C15 (1 quarteirão; AMB-01 a 4 quarteirões), sai da reserva."));
         }
 
@@ -72,7 +72,7 @@ namespace CorredorVerde.Tests.Application.Service
             var ocorrencia = cenario.Emergencias.Registrar("Bombeiros", "C15", 2);
 
             // Assert
-            Assert.Equal("BOM-01", ocorrencia.ViaturaId);
+            Assert.Equal(IdsDasViaturas.BombeirosPatrulha, ocorrencia.ViaturaId);
             Assert.Null(ocorrencia.Hospital);
             Assert.True(cenario.LogTem("OC-001 registrada em C15 (criticidade 2) para BOM-01. Bombeiros vão só até o local."));
         }
@@ -113,7 +113,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Assert: a mensagem cita o valor recusado e nada foi alterado
             Assert.Contains($"Criticidade {criticidade} inválida", erro.Message);
             Assert.Empty(cenario.Cidade.Ocorrencias);
-            Assert.Equal(ModoViatura.Patrulha, cenario.PegarViatura("AMB-01").Modo);
+            Assert.Equal(ModoViatura.Patrulha, cenario.PegarViatura(IdsDasViaturas.AmbulanciaPatrulha).Modo);
         }
 
         [Theory(DisplayName = "RNF04 · Criticidade 1 e 3, os extremos permitidos, são aceitas")]
