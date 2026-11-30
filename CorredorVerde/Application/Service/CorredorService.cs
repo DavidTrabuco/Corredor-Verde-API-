@@ -66,15 +66,7 @@ namespace CorredorVerde.Application.Service
                 }
 
                 viatura.SemRota = false;
-                var rota = new List<PassoRota>();
-
-                // A rua em que ela já está entra como primeiro passo da rota
-                if (viatura.IndoPara is not null)
-                {
-                    var direcao = _malha.DirecaoEntre(viatura.Cruzamento, viatura.IndoPara)!.Value;
-                    rota.Add(new PassoRota { Cruzamento = viatura.IndoPara, Eixo = direcao.Eixo() });
-                }
-                rota.AddRange(_malha.MontarRota(origem, caminho));
+                var rota = _malha.MontarRotaDaViatura(viatura, caminho);
                 viatura.Rota = rota;
 
                 if (rota.Count == 0)

@@ -118,6 +118,23 @@ namespace CorredorVerde.Application.Service
             }
         }
 
+        // A rua em que a viatura já está entra como primeiro passo; depois vem o caminho a partir do cruzamento à frente
+        public List<PassoRota> MontarRotaDaViatura(Viatura viatura, List<string> caminho)
+        {
+            lock (_cidade.Trava)
+            {
+                var rota = new List<PassoRota>();
+                if (viatura.IndoPara is not null)
+                {
+                    var direcao = DirecaoEntre(viatura.Cruzamento, viatura.IndoPara);
+                    if (direcao is not null)
+                        rota.Add(new PassoRota { Cruzamento = viatura.IndoPara, Eixo = direcao.Value.Eixo() });
+                }
+
+                rota.AddRange(MontarRota(viatura.IndoPara ?? viatura.Cruzamento, caminho));
+                return rota;
+            }
+        }
         public Hospital? HospitalMaisProximo(string cruzamento)
         {
             lock (_cidade.Trava)

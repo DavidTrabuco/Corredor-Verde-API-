@@ -282,15 +282,7 @@ namespace CorredorVerde.Application.Service
                 }
 
                 viatura.SemRota = false;
-                var rota = new List<PassoRota>();
-                if (viatura.IndoPara is not null)
-                {
-                    var direcao = _malha.DirecaoEntre(viatura.Cruzamento, viatura.IndoPara);
-                    if (direcao is not null)
-                        rota.Add(new PassoRota { Cruzamento = viatura.IndoPara, Eixo = direcao.Value.Eixo() });
-                }
-                rota.AddRange(_malha.MontarRota(origem, caminho));
-                viatura.Rota = rota;
+                viatura.Rota = _malha.MontarRotaDaViatura(viatura, caminho);
             }
         }
 
