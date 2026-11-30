@@ -258,11 +258,8 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 viatura.Modo = ModoViatura.Retorno;
-                viatura.Ocorrencia = null;
-                viatura.Trecho = 0;
+                viatura.EncerrarOcorrencia();
                 viatura.Destino = viatura.Base;
-                viatura.Previsao = new List<string>();
-                viatura.AtendimentoAteSeg = null;
 
                 if (viatura.IndoPara is null && viatura.Cruzamento == viatura.Base)
                 {
@@ -301,9 +298,8 @@ namespace CorredorVerde.Application.Service
         {
             lock (_cidade.Trava)
             {
-                viatura.Rota = new List<PassoRota>();
+                viatura.LimparRota();
                 viatura.Destino = null;
-                viatura.SemRota = false;
                 viatura.Cruzamento = viatura.Base;
                 viatura.IndoPara = null;
 
@@ -324,13 +320,9 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 viatura.Modo = ModoViatura.Patrulha;
-                viatura.Ocorrencia = null;
-                viatura.Trecho = 0;
+                viatura.EncerrarOcorrencia();
                 viatura.Destino = null;
-                viatura.Rota = new List<PassoRota>();
-                viatura.Previsao = new List<string>();
-                viatura.SemRota = false;
-                viatura.AtendimentoAteSeg = null;
+                viatura.LimparRota();
             }
         }
 
