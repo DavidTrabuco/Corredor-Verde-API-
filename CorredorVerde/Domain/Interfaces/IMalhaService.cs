@@ -10,6 +10,7 @@ namespace CorredorVerde.Domain.Interfaces
         Direcao? DirecaoEntre(string a, string b);
         List<string>? MenorCaminho(string origem, string destino, bool passarPelasFalhas = false);
         List<PassoRota> MontarRota(string origem, List<string> caminho);
+        List<PassoRota> MontarRotaDaViatura(Viatura viatura, List<string> caminho);
         Hospital? HospitalMaisProximo(string cruzamento);
     }
 }
