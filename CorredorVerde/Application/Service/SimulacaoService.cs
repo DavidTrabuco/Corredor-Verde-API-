@@ -105,8 +105,12 @@ namespace CorredorVerde.Application.Service
         {
             lock (_cidade.Trava)
             {
-                _cidade.Reiniciar(_opcoes);
+                var avisos = _cidade.Reiniciar(_opcoes);
                 _log.Registrar(Array.Empty<string>(), MensagemPronta(), TipoEvento.Info);
+
+                // RNF12: o que a configuração pediu e não coube na malha aparece no log, em vez de sumir em silêncio
+                foreach (var aviso in avisos)
+                    _log.Registrar(new[] { "RNF12" }, aviso, TipoEvento.Alerta);
             }
         }
 
