@@ -1,4 +1,4 @@
-using CorredorVerde.Domain.Interfaces;
+using CorredorVerde.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CorredorVerde.API.Controllers

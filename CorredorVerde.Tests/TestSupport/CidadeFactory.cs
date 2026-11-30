@@ -1,6 +1,7 @@
 using CorredorVerde.Application.Service;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
+using CorredorVerde.Application.Interfaces;
 using CorredorVerde.Domain.Interfaces;
 using CorredorVerde.Domain.Options;
 using Microsoft.Extensions.Options;

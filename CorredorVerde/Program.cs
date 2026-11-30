@@ -3,6 +3,7 @@ using CorredorVerde.API.Extensao;
 using CorredorVerde.API.Filtros;
 using CorredorVerde.Application.Service;
 using CorredorVerde.Domain.Entidades;
+using CorredorVerde.Application.Interfaces;
 using CorredorVerde.Domain.Interfaces;
 using CorredorVerde.Domain.Options;
 using CorredorVerde.Infrastructure.Simulacao;

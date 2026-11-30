@@ -1,4 +1,5 @@
 using CorredorVerde.Application.DTO.Request;
+using CorredorVerde.Application.Interfaces;
 using CorredorVerde.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
