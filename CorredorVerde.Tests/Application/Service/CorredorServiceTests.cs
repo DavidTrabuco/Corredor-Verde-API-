@@ -13,7 +13,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 na Base do SAMU (C11) e ocorrência em C15, na mesma rua
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
 
             // Act
             var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
@@ -33,7 +33,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Act: 2 s é o tempo do amarelo de quem estava verde para o outro lado
@@ -53,7 +53,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: a AMB-01 saiu de C11 e está subindo para C6
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             ambulancia.IndoPara = "C6";
 
             // Act
@@ -71,8 +71,8 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: as duas rotas passam por C13, a ambulância no Leste-Oeste e o bombeiro no Norte-Sul
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C18", ate: "C3", criticidade: 1);
 
             // Act
             cenario.Corredor.IniciarTrecho(ambulancia);
@@ -93,8 +93,8 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: as duas com criticidade 2; a ambulância foi registrada primeiro (OC-001)
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 2);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C18", ate: "C3", criticidade: 2);
 
             // Act
             cenario.Corredor.IniciarTrecho(ambulancia);
@@ -116,7 +116,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: os três vizinhos de C15 em falha
             var cenario = CidadeFactory.Criar();
             cenario.ColocarEmFalha("C10", "C14", "C20");
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
 
             // Act: primeira tentativa
             var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
@@ -138,7 +138,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: a coluna do meio (C3, C8, C13, C18) toda em falha separa C11 de C15
             var cenario = CidadeFactory.Criar();
             cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
 
             // Act: a primeira tentativa avisa e aguarda; a segunda é a nova tentativa depois de 1 s
             var primeira = cenario.Corredor.IniciarTrecho(ambulancia);
@@ -158,7 +158,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: viatura em C11, ocorrência em C11
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C11", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C11", criticidade: 1);
 
             // Act
             var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
@@ -174,8 +174,8 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: dois corredores que se cruzam em C13
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C18", ate: "C3", criticidade: 1);
             cenario.Corredor.IniciarTrecho(ambulancia);
             cenario.Corredor.IniciarTrecho(bombeiro);
 

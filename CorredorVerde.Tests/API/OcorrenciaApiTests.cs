@@ -27,7 +27,7 @@ namespace CorredorVerde.Tests.API
             var ocorrenciaRegistrada = await ApiFactory.Ler<OcorrenciaResponse>(respostaHttp);
             Assert.NotNull(ocorrenciaRegistrada);
             Assert.Equal("OC-001", ocorrenciaRegistrada.Id);
-            Assert.Equal("AMB-01", ocorrenciaRegistrada.ViaturaId);
+            Assert.Equal(IdsDasViaturas.AmbulanciaPatrulha, ocorrenciaRegistrada.ViaturaId);
             Assert.Equal("C15", ocorrenciaRegistrada.Cruzamento);
             Assert.Equal(StatusOcorrencia.ACaminho, ocorrenciaRegistrada.Status);
             Assert.Equal("Hospital Sul", ocorrenciaRegistrada.Hospital);

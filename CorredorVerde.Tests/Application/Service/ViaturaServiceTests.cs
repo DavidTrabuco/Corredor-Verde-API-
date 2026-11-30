@@ -14,7 +14,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 saiu da Base do SAMU (C11) para a ocorrência em C15, e o relógio já está em 10 s
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
             cenario.Cidade.TempoSeg = 10.0;
 
@@ -36,7 +36,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 está atendendo em C15; o hospital mais perto é o Hospital Sul (C18)
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C15", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C15", ate: "C15", criticidade: 1);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
 
             // Act: terminam os 4 s de atendimento
@@ -57,7 +57,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 está no segundo trecho, indo para o Hospital Sul (C18)
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C18", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C18", ate: "C15", criticidade: 1);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
             ocorrencia.Hospital = cenario.Cidade.Hospitais[1];
             ambulancia.Trecho = 2;
@@ -81,7 +81,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-01 está atendendo em C15
             var cenario = CidadeFactory.Criar();
-            var bombeiros = cenario.ColocarEmEmergencia("BOM-01", de: "C15", ate: "C15", criticidade: 2);
+            var bombeiros = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C15", ate: "C15", criticidade: 2);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
 
             // Act: terminam os 4 s de atendimento
@@ -100,11 +100,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 em C11 com o corredor aberto para C15; a rota pede C12 primeiro
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
 
             // Act: em vez de ir para C12, a ambulância sobe para C6
-            cenario.Frota.Saida("AMB-01", de: "C11", para: "C6");
+            cenario.Frota.Saida(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", para: "C6");
 
             // Assert: o log avisa do desvio e a nova rota começa em C6
             Assert.True(cenario.LogTem("AMB-01 saiu da rota em C11 (foi para C6, a rota pedia C12). Recalculando o trecho."));
@@ -118,7 +118,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-02 (reserva) está atendendo em C15; a base dela é o Quartel (C20)
             var cenario = CidadeFactory.Criar();
-            var reserva = cenario.ColocarEmEmergencia("BOM-02", de: "C15", ate: "C15", criticidade: 2);
+            var reserva = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosReserva, de: "C15", ate: "C15", criticidade: 2);
 
             // Act: terminam os 4 s de atendimento
             cenario.Frota.FimDoAtendimento(reserva);
@@ -137,11 +137,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-02 (reserva) já está voltando para o Quartel (C20)
             var cenario = CidadeFactory.Criar();
-            var reserva = cenario.ColocarEmEmergencia("BOM-02", de: "C15", ate: "C15", criticidade: 2);
+            var reserva = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosReserva, de: "C15", ate: "C15", criticidade: 2);
             cenario.Frota.FimDoAtendimento(reserva);
 
             // Act: a viatura chega ao Quartel
-            cenario.Frota.Chegada("BOM-02", "C20");
+            cenario.Frota.Chegada(IdsDasViaturas.BombeirosReserva, "C20");
 
             // Assert: fica de reserva, sem destino
             Assert.Equal(ModoViatura.Reserva, reserva.Modo);
@@ -156,11 +156,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 com o corredor aberto de C11 a C15 (C12, C13, C14 e C15 reservados)
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
 
             // Act: a ambulância chega ao centro de C12
-            cenario.Frota.Chegada("AMB-01", "C12");
+            cenario.Frota.Chegada(IdsDasViaturas.AmbulanciaPatrulha, "C12");
 
             // Assert: C12 foi liberado e saiu da rota; C13 continua reservado
             Assert.Equal("nenhuma", cenario.ReservasComoTexto("C12"));
@@ -176,11 +176,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 com o corredor aberto de C11 a C15; a rota pede C12 primeiro
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
 
             // Act: a ambulância aparece em C6, que não estava na rota
-            cenario.Frota.Chegada("AMB-01", "C6");
+            cenario.Frota.Chegada(IdsDasViaturas.AmbulanciaPatrulha, "C6");
 
             // Assert: o log avisa e a rota nova sai de C6 até C15
             Assert.True(cenario.LogTem("AMB-01 chegou a C6, fora da rota. Recalculando o trecho."));
@@ -194,11 +194,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-02 (reserva) está voltando de C15 para o Quartel (C20)
             var cenario = CidadeFactory.Criar();
-            var reserva = cenario.ColocarEmEmergencia("BOM-02", de: "C15", ate: "C15", criticidade: 2);
+            var reserva = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosReserva, de: "C15", ate: "C15", criticidade: 2);
             cenario.Frota.FimDoAtendimento(reserva);
 
             // Act: em vez de ir para C20, a viatura sai para C14
-            cenario.Frota.Saida("BOM-02", de: "C15", para: "C14");
+            cenario.Frota.Saida(IdsDasViaturas.BombeirosReserva, de: "C15", para: "C14");
 
             // Assert: continua voltando, mas a rota nova começa em C14 e ainda termina na base
             Assert.Equal(ModoViatura.Retorno, reserva.Modo);
@@ -214,7 +214,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: AMB-01 está atendendo em C15 e a cidade não tem nenhum hospital
             var cenario = CidadeFactory.Criar();
             cenario.Cidade.Hospitais.Clear();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C15", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C15", ate: "C15", criticidade: 1);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
 
             // Act: terminam os 4 s de atendimento
@@ -233,11 +233,11 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-01 chegou ao local e está atendendo em C15
             var cenario = CidadeFactory.Criar();
-            var bombeiros = cenario.ColocarEmEmergencia("BOM-01", de: "C15", ate: "C15", criticidade: 2);
+            var bombeiros = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C15", ate: "C15", criticidade: 2);
             cenario.Frota.ChegouAoDestino(bombeiros);
 
             // Act
-            var erro = Assert.Throws<ConflitoException>(() => cenario.Frota.Saida("BOM-01", "C15", "C14"));
+            var erro = Assert.Throws<ConflitoException>(() => cenario.Frota.Saida(IdsDasViaturas.BombeirosPatrulha, "C15", "C14"));
 
             // Assert
             Assert.Equal("BOM-01 está em atendimento.", erro.Message);
@@ -251,7 +251,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: BOM-01 já está parado em C15, onde fica a ocorrência
             var cenario = CidadeFactory.Criar();
-            var bombeiros = cenario.ColocarEmEmergencia("BOM-01", de: "C15", ate: "C15", criticidade: 2);
+            var bombeiros = cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C15", ate: "C15", criticidade: 2);
             var ocorrencia = cenario.Cidade.Ocorrencias[0];
 
             // Act
@@ -269,13 +269,13 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 está em patrulha, na base (C11), indo para C12
             var cenario = CidadeFactory.Criar();
-            cenario.Frota.Saida("AMB-01", de: "C11", para: "C12");
+            cenario.Frota.Saida(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", para: "C12");
 
             // Act: chega ao centro de C12
-            cenario.Frota.Chegada("AMB-01", "C12");
+            cenario.Frota.Chegada(IdsDasViaturas.AmbulanciaPatrulha, "C12");
 
             // Assert: está em C12, parada, ainda em patrulha, e nada foi para o log
-            var ambulancia = cenario.PegarViatura("AMB-01");
+            var ambulancia = cenario.PegarViatura(IdsDasViaturas.AmbulanciaPatrulha);
             Assert.Equal("C12", ambulancia.Cruzamento);
             Assert.Null(ambulancia.IndoPara);
             Assert.Equal(ModoViatura.Patrulha, ambulancia.Modo);

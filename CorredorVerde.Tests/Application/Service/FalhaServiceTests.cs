@@ -31,7 +31,7 @@ namespace CorredorVerde.Tests.Application.Service
         {
             // Arrange: AMB-01 com o corredor aberto de C11 a C15, passando por C13
             var cenario = CidadeFactory.Criar();
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
 
             // Act: o semáforo de C13 falha
@@ -69,7 +69,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange: a coluna inteira de C3, C8, C13 e C18 está em falha, então não há desvio para AMB-01
             var cenario = CidadeFactory.Criar();
             cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
-            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
             cenario.Frota.IniciarTrecho(ambulancia);
             Assert.True(ambulancia.SemRota);
 

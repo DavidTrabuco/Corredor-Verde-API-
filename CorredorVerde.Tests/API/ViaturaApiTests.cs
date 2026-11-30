@@ -26,7 +26,7 @@ namespace CorredorVerde.Tests.API
             Assert.Equal(StatusOcorrencia.ACaminho, ocorrencia.Status);
 
             // Act 1: a maquete avisa cada chegada, seguindo a rota que o estado mostra, até o local da emergência
-            var noLocal = await AvisarChegadasAteTerminarOTrecho(clienteHttp, "AMB-01");
+            var noLocal = await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
 
             // Assert 1: começou o atendimento, com 4 s para cumprir
             Assert.Equal(ModoViatura.Atendimento, noLocal.Modo);
@@ -38,14 +38,14 @@ namespace CorredorVerde.Tests.API
             api.Avancar(4.5);
 
             // Assert 2: a ambulância segue ao hospital, no trecho 2
-            var aCaminhoDoHospital = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), "AMB-01");
+            var aCaminhoDoHospital = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), IdsDasViaturas.AmbulanciaPatrulha);
             Assert.Equal(ModoViatura.Emergencia, aCaminhoDoHospital.Modo);
             Assert.Equal(2, aCaminhoDoHospital.Trecho);
             Assert.Equal("C18", aCaminhoDoHospital.Destino);
             Assert.Equal("Hospital Sul", aCaminhoDoHospital.Hospital);
 
             // Act 3: a maquete avisa cada chegada até o hospital
-            var noHospital = await AvisarChegadasAteTerminarOTrecho(clienteHttp, "AMB-01");
+            var noHospital = await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
 
             // Assert 3: ocorrência encerrada, ambulância de volta à patrulha e nenhum cruzamento com reserva
             Assert.Equal(ModoViatura.Patrulha, noHospital.Modo);
