@@ -55,7 +55,7 @@ namespace CorredorVerde.Application.Service
                     viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
 
                     // Avisa uma vez só por viatura, destino e trecho; o temporizador tenta de novo a cada 1 s
-                    var chave = $"semrota:{viatura.Id}:{destino}:{viatura.Trecho}";
+                    var chave = ChavesJaLogado.SemRota(viatura.Id, destino, viatura.Trecho);
                     if (_cidade.JaLogado.Add(chave))
                     {
                         _log.Registrar(new[] { "RN13", "RNF03", "UC04" },
@@ -119,7 +119,7 @@ namespace CorredorVerde.Application.Service
                     if (reserva.Eixo == vencedor.Eixo)
                         continue;
 
-                    var chave = $"conflito:{cruzamento.Id}:{vencedor.OcorrenciaId}:{reserva.OcorrenciaId}";
+                    var chave = ChavesJaLogado.Conflito(cruzamento.Id, vencedor.OcorrenciaId, reserva.OcorrenciaId);
                     if (!_cidade.JaLogado.Add(chave))
                         continue;
 
