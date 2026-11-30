@@ -9,6 +9,10 @@ namespace CorredorVerde.Application.Service
     // RN15: vai a viatura livre do tipo pedido mais perto do local; em empate, a da patrulha.
     public class OcorrenciaService : IOcorrenciaService
     {
+        // RNF04: a criticidade vai de 1 (mais grave) a 3 (menos grave)
+        private const int CriticidadeMinima = 1;
+        private const int CriticidadeMaxima = 3;
+
         // Distância de quem não tem caminho até o local (fica por último na escolha)
         private const int SemCaminho = int.MaxValue;
 
@@ -32,7 +36,7 @@ namespace CorredorVerde.Application.Service
                 // RNF04: valida tudo antes de mexer na cidade
                 var tipoViatura = LerTipo(tipo);
                 var local = _malha.ObterCruzamento(cruzamento ?? string.Empty).Id;
-                if (criticidade is null || criticidade < 1 || criticidade > 3)
+                if (criticidade is null || criticidade < CriticidadeMinima || criticidade > CriticidadeMaxima)
                     throw new ValidacaoException($"Criticidade {criticidade} inválida: use 1, 2 ou 3.");
                 var crit = criticidade.Value;
 
