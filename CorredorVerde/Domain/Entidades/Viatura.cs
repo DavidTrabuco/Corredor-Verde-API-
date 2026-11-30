@@ -4,6 +4,14 @@ namespace CorredorVerde.Domain.Entidades
 {
     public class Viatura
     {
+        // Trechos da emergência: 1 = até o local da ocorrência; 2 = do local até o hospital (só a ambulância)
+        public const int SemTrecho = 0;
+        public const int TrechoAteOLocal = 1;
+        public const int TrechoAteOHospital = 2;
+
+        // Sem caminho por causa de falha (RN13): o temporizador tenta de novo depois deste tempo
+        public const double EsperaParaNovaTentativaSeg = 1;
+
         public string Id { get; set; } = string.Empty;
         public TipoViatura Tipo { get; set; }
         public PapelViatura Papel { get; set; }
@@ -29,7 +37,7 @@ namespace CorredorVerde.Domain.Entidades
         public void EncerrarOcorrencia()
         {
             Ocorrencia = null;
-            Trecho = 0;
+            Trecho = SemTrecho;
             Previsao = new List<string>();
             AtendimentoAteSeg = null;
         }

@@ -87,7 +87,7 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 if (velocidade.HasValue && !VelocidadesAceitas.Contains(velocidade.Value))
-                    throw new ValidacaoException($"Velocidade {velocidade} inválida: use 1, 2 ou 4.");
+                    throw new ValidacaoException($"Velocidade {velocidade} inválida: use {ListaDeVelocidades()}.");
 
                 if (pausado.HasValue)
                     _cidade.Pausado = pausado.Value;
@@ -95,6 +95,10 @@ namespace CorredorVerde.Application.Service
                     _cidade.Velocidade = velocidade.Value;
             }
         }
+
+        // "1, 2 ou 4": a mensagem sai da própria lista de velocidades aceitas, para nunca ficar diferente dela
+        private static string ListaDeVelocidades() =>
+            $"{string.Join(", ", VelocidadesAceitas[..^1])} ou {VelocidadesAceitas[^1]}";
 
         // Volta tudo ao início: semáforos, viaturas nas bases, sem ocorrências e com o log zerado
         public void Reiniciar()

@@ -175,7 +175,7 @@ namespace CorredorVerde.Application.Service
                 _corredor.LiberarTodas(viatura);
                 viatura.Rota = new List<PassoRota>();
 
-                if (viatura.Trecho == 1)
+                if (viatura.Trecho == Viatura.TrechoAteOLocal)
                 {
                     viatura.Modo = ModoViatura.Atendimento;
                     viatura.AtendimentoAteSeg = _cidade.TempoSeg + _cidade.Config.AtendimentoSeg;
@@ -222,7 +222,7 @@ namespace CorredorVerde.Application.Service
                 oc.Hospital = hospital;
                 oc.Status = StatusOcorrencia.ACaminhoHospital;
                 viatura.Modo = ModoViatura.Emergencia;
-                viatura.Trecho = 2;
+                viatura.Trecho = Viatura.TrechoAteOHospital;
                 viatura.Destino = hospital.Cruzamento;
                 viatura.Previsao = new List<string>();
                 viatura.AtendimentoAteSeg = null;
@@ -277,7 +277,7 @@ namespace CorredorVerde.Application.Service
                     // O temporizador tenta de novo em 1 s
                     viatura.SemRota = true;
                     viatura.Rota = new List<PassoRota>();
-                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + 1;
+                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
                     return;
                 }
 

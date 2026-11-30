@@ -75,7 +75,7 @@ namespace CorredorVerde.Application.Service
 
                 v.Modo = ModoViatura.Emergencia;
                 v.Ocorrencia = oc;
-                v.Trecho = 1;
+                v.Trecho = Viatura.TrechoAteOLocal;
                 v.Destino = local;
 
                 if (v.Tipo == TipoViatura.Ambulancia)

@@ -52,7 +52,7 @@ namespace CorredorVerde.Application.Service
                 {
                     viatura.SemRota = true;
                     viatura.Rota = new List<PassoRota>();
-                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + 1;
+                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
 
                     // Avisa uma vez só por viatura, destino e trecho; o temporizador tenta de novo a cada 1 s
                     var chave = $"semrota:{viatura.Id}:{destino}:{viatura.Trecho}";
