@@ -29,6 +29,8 @@ namespace CorredorVerde.Application.Service
             {
                 var destino = viatura.Destino
                     ?? throw new InvalidOperationException($"{viatura.Id} não tem destino para abrir corredor.");
+                var ocorrencia = viatura.Ocorrencia
+                    ?? throw new InvalidOperationException($"{viatura.Id} não tem ocorrência para abrir corredor.");
 
                 // Andando numa rua, o trecho começa no cruzamento para onde ela está indo
                 var origem = viatura.IndoPara ?? viatura.Cruzamento;
@@ -71,9 +73,6 @@ namespace CorredorVerde.Application.Service
 
                 if (rota.Count == 0)
                     return ResultadoTrecho.JaNoDestino;
-
-                var ocorrencia = viatura.Ocorrencia
-                    ?? throw new InvalidOperationException($"{viatura.Id} não tem ocorrência para abrir corredor.");
 
                 foreach (var passo in rota)
                 {
