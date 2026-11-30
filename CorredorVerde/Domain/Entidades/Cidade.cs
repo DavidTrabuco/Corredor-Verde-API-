@@ -9,6 +9,8 @@ namespace CorredorVerde.Domain.Entidades
         // Todo método público dos services que lê ou altera a cidade usa lock (Trava)
         public object Trava { get; } = new();
 
+        public const int VelocidadeNormal = 1;
+
         public SimulacaoOptions Config { get; private set; } = new();
 
         public Dictionary<string, Cruzamento> Cruzamentos { get; } = new();
@@ -22,7 +24,7 @@ namespace CorredorVerde.Domain.Entidades
 
         public double TempoSeg { get; set; }
         public bool Pausado { get; set; }
-        public int Velocidade { get; set; } = 1;
+        public int Velocidade { get; set; } = VelocidadeNormal;
         public int SeqOcorrencia { get; set; }
         public int SeqLog { get; set; }
 
@@ -49,7 +51,7 @@ namespace CorredorVerde.Domain.Entidades
                 JaLogado.Clear();
                 TempoSeg = 0;
                 Pausado = false;
-                Velocidade = 1;
+                Velocidade = VelocidadeNormal;
                 SeqOcorrencia = 0;
                 SeqLog = 0;
 
