@@ -9,17 +9,17 @@ namespace CorredorVerde.Tests.Application.Service
         public void Registrar_DeveNumerarOsEventosEContarAsTags()
         {
             // Arrange
-            var f = CidadeFactory.Criar();
+            var cenario = CidadeFactory.Criar();
 
             // Act: as "tags" são as regras que o evento cumpre
-            var primeiro = f.Log.Registrar(new[] { "RN06", "UC04" }, "Corredor aberto.");
-            var segundo = f.Log.Registrar(new[] { "RN06" }, "Outro corredor.");
+            var primeiro = cenario.Log.Registrar(new[] { "RN06", "UC04" }, "Corredor aberto.");
+            var segundo = cenario.Log.Registrar(new[] { "RN06" }, "Outro corredor.");
 
             // Assert
             Assert.Equal(1, primeiro.Seq);
             Assert.Equal(2, segundo.Seq);
-            Assert.Equal(2, f.Log.ObterContagem("RN06"));
-            Assert.Equal(1, f.Log.ObterContagem("UC04"));
+            Assert.Equal(2, cenario.Log.ObterContagem("RN06"));
+            Assert.Equal(1, cenario.Log.ObterContagem("UC04"));
         }
 
         [Fact(DisplayName = "RN14 · O evento guarda o momento da simulação em que aconteceu")]
@@ -27,11 +27,11 @@ namespace CorredorVerde.Tests.Application.Service
         public void Registrar_DeveGuardarOTempoSimuladoDoEvento()
         {
             // Arrange: a simulação está em 41,2 s
-            var f = CidadeFactory.Criar();
-            f.Cidade.TempoSeg = 41.2;
+            var cenario = CidadeFactory.Criar();
+            cenario.Cidade.TempoSeg = 41.2;
 
             // Act
-            var evento = f.Log.Registrar(new[] { "RN15" }, "Viatura escolhida.");
+            var evento = cenario.Log.Registrar(new[] { "RN15" }, "Viatura escolhida.");
 
             // Assert
             Assert.Equal(41.2, evento.TempoSeg);
@@ -42,12 +42,12 @@ namespace CorredorVerde.Tests.Application.Service
         public void Listar_DeveRetornarSoOsEventosDepoisDoSeqInformado_EmOrdemCrescente()
         {
             // Arrange: 5 eventos, numerados de 1 a 5
-            var f = CidadeFactory.Criar();
+            var cenario = CidadeFactory.Criar();
             for (var i = 0; i < 5; i++)
-                f.Log.Registrar(new[] { "UC10" }, "Evento de teste.");
+                cenario.Log.Registrar(new[] { "UC10" }, "Evento de teste.");
 
             // Act
-            var lista = f.Log.Listar(desde: 3);
+            var lista = cenario.Log.Listar(desde: 3);
 
             // Assert
             Assert.Equal(2, lista.Count);

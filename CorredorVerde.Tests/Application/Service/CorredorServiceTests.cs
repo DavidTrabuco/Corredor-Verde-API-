@@ -12,18 +12,18 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DeveReservarTodosOsCruzamentos_NoEixoEmQueAViaturaChega()
         {
             // Arrange: AMB-01 na Base do SAMU (C11) e ocorrência em C15, na mesma rua
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
 
             // Act
-            var resultado = f.Corredor.IniciarTrecho(ambulancia);
+            var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Assert: segue reto para o Leste, e cada cruzamento fica reservado no Leste-Oeste (LO)
             Assert.Equal(ResultadoTrecho.CorredorAberto, resultado);
-            Assert.Equal("C12 → C13 → C14 → C15", f.RotaComoTexto(ambulancia));
-            Assert.Equal("AMB-01 (LO)", f.ReservasComoTexto("C12"));
-            Assert.Equal("AMB-01 (LO)", f.ReservasComoTexto("C15"));
-            Assert.True(f.LogTem("Corredor verde aberto para AMB-01 (trecho 1, 4 cruzamentos): C12 → C13 → C14 → C15."));
+            Assert.Equal("C12 → C13 → C14 → C15", cenario.RotaComoTexto(ambulancia));
+            Assert.Equal("AMB-01 (LO)", cenario.ReservasComoTexto("C12"));
+            Assert.Equal("AMB-01 (LO)", cenario.ReservasComoTexto("C15"));
+            Assert.True(cenario.LogTem("Corredor verde aberto para AMB-01 (trecho 1, 4 cruzamentos): C12 → C13 → C14 → C15."));
         }
 
         [Fact(DisplayName = "RNF06 · 2 s depois de abrir o corredor, todos os cruzamentos da rota já estão verdes")]
@@ -32,18 +32,18 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DeveDeixarTodoOCorredorVerde_EmAteDoisSegundos()
         {
             // Arrange
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
-            f.Corredor.IniciarTrecho(ambulancia);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Act: 2 s é o tempo do amarelo de quem estava verde para o outro lado
-            f.Avancar(2.0);
+            cenario.Avancar(2.0);
 
             // Assert
-            Assert.Equal(Luz.Verde, f.LuzDe("C12", Eixo.LO));
-            Assert.Equal(Luz.Verde, f.LuzDe("C13", Eixo.LO));
-            Assert.Equal(Luz.Verde, f.LuzDe("C14", Eixo.LO));
-            Assert.Equal(Luz.Verde, f.LuzDe("C15", Eixo.LO));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C12", Eixo.LO));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C13", Eixo.LO));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C14", Eixo.LO));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C15", Eixo.LO));
         }
 
         [Fact(DisplayName = "RN06 · Se a viatura já está andando numa rua, a rota começa no cruzamento à frente dela")]
@@ -52,16 +52,16 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DeveComecarNaRuaAtual_QuandoViaturaEstaAndando()
         {
             // Arrange: a AMB-01 saiu de C11 e está subindo para C6
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
             ambulancia.IndoPara = "C6";
 
             // Act
-            f.Corredor.IniciarTrecho(ambulancia);
+            cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Assert: começa em C6, chegando pelo Norte-Sul (NS)
-            Assert.Equal("C6 → C7 → C8 → C9 → C10 → C15", f.RotaComoTexto(ambulancia));
-            Assert.Equal("AMB-01 (NS)", f.ReservasComoTexto("C6"));
+            Assert.Equal("C6 → C7 → C8 → C9 → C10 → C15", cenario.RotaComoTexto(ambulancia));
+            Assert.Equal("AMB-01 (NS)", cenario.ReservasComoTexto("C6"));
         }
 
         [Fact(DisplayName = "RN12 · No cruzamento disputado, passa primeiro a ocorrência mais grave (criticidade 1)")]
@@ -70,20 +70,20 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DevePriorizarMaiorCriticidade_QuandoCorredoresConflitam()
         {
             // Arrange: as duas rotas passam por C13, a ambulância no Leste-Oeste e o bombeiro no Norte-Sul
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = f.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
 
             // Act
-            f.Corredor.IniciarTrecho(ambulancia);
-            f.Corredor.IniciarTrecho(bombeiro);
-            f.Avancar(2.0);
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            cenario.Corredor.IniciarTrecho(bombeiro);
+            cenario.Avancar(2.0);
 
             // Assert: o bombeiro (criticidade 1) fica com o verde em C13
-            Assert.Equal("AMB-01 (LO), BOM-01 (NS)", f.ReservasComoTexto("C13"));
-            Assert.Equal(Luz.Verde, f.LuzDe("C13", Eixo.NS));
-            Assert.Equal(Luz.Vermelho, f.LuzDe("C13", Eixo.LO));
-            Assert.True(f.LogTem("Conflito em C13: BOM-01 (Norte-Sul) passa antes de AMB-01 (Leste-Oeste), criticidade 1 vence 2."));
+            Assert.Equal("AMB-01 (LO), BOM-01 (NS)", cenario.ReservasComoTexto("C13"));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C13", Eixo.NS));
+            Assert.Equal(Luz.Vermelho, cenario.LuzDe("C13", Eixo.LO));
+            Assert.True(cenario.LogTem("Conflito em C13: BOM-01 (Norte-Sul) passa antes de AMB-01 (Leste-Oeste), criticidade 1 vence 2."));
         }
 
         [Fact(DisplayName = "RN12 · Com a mesma criticidade, passa primeiro a ocorrência registrada antes")]
@@ -92,20 +92,20 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DevePriorizarORegistradoPrimeiro_QuandoCriticidadeEmpata()
         {
             // Arrange: as duas com criticidade 2; a ambulância foi registrada primeiro (OC-001)
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = f.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 2);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 2);
 
             // Act
-            f.Corredor.IniciarTrecho(ambulancia);
-            f.Corredor.IniciarTrecho(bombeiro);
-            f.Avancar(2.0);
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            cenario.Corredor.IniciarTrecho(bombeiro);
+            cenario.Avancar(2.0);
 
             // Assert: a ambulância fica com o verde, e o conflito vai uma vez só para o log
-            Assert.Equal(Luz.Verde, f.LuzDe("C13", Eixo.LO));
-            Assert.Equal(Luz.Vermelho, f.LuzDe("C13", Eixo.NS));
-            Assert.Equal(1, f.QuantosLogsCom("RN12"));
-            Assert.True(f.LogTem("Conflito em C13: AMB-01 (Leste-Oeste) passa antes de BOM-01 (Norte-Sul), mesma criticidade (2); OC-001 foi registrada primeiro."));
+            Assert.Equal(Luz.Verde, cenario.LuzDe("C13", Eixo.LO));
+            Assert.Equal(Luz.Vermelho, cenario.LuzDe("C13", Eixo.NS));
+            Assert.Equal(1, cenario.QuantosLogsCom("RN12"));
+            Assert.True(cenario.LogTem("Conflito em C13: AMB-01 (Leste-Oeste) passa antes de BOM-01 (Norte-Sul), mesma criticidade (2); OC-001 foi registrada primeiro."));
         }
 
         [Fact(DisplayName = "RN13 · Sem caminho possível, a viatura é avisada e aguarda 1 s, sem travar")]
@@ -114,19 +114,19 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DeveMarcarSemRotaEAvisar_QuandoNaoHaCaminho()
         {
             // Arrange: os três vizinhos de C15 em falha
-            var f = CidadeFactory.Criar();
-            f.ColocarEmFalha("C10", "C14", "C20");
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C10", "C14", "C20");
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
 
             // Act: primeira tentativa
-            var resultado = f.Corredor.IniciarTrecho(ambulancia);
+            var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Assert: fica sem rota, tenta de novo em 1 s e o sistema avisa
             Assert.Equal(ResultadoTrecho.SemCaminho, resultado);
             Assert.True(ambulancia.SemRota);
             Assert.Equal(1.0, ambulancia.ProximaTentativaSeg);
-            Assert.True(f.NenhumCruzamentoReservado());
-            Assert.Equal(1, f.QuantosLogsCom("RNF03"));
+            Assert.True(cenario.NenhumCruzamentoReservado());
+            Assert.Equal(1, cenario.QuantosLogsCom("RNF03"));
         }
 
         [Fact(DisplayName = "RN13 · Com uma linha inteira de semáforos em falha, na nova tentativa a viatura passa com cautela")]
@@ -136,20 +136,20 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DevePassarPelaFalha_QuandoJaEsperouENaoHaDesvio()
         {
             // Arrange: a coluna do meio (C3, C8, C13, C18) toda em falha separa C11 de C15
-            var f = CidadeFactory.Criar();
-            f.ColocarEmFalha("C3", "C8", "C13", "C18");
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 1);
 
             // Act: a primeira tentativa avisa e aguarda; a segunda é a nova tentativa depois de 1 s
-            var primeira = f.Corredor.IniciarTrecho(ambulancia);
-            var segunda = f.Corredor.IniciarTrecho(ambulancia);
+            var primeira = cenario.Corredor.IniciarTrecho(ambulancia);
+            var segunda = cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Assert: na segunda, o corredor abre pelo menor caminho, passando só por C13 em falha
             Assert.Equal(ResultadoTrecho.SemCaminho, primeira);
             Assert.Equal(ResultadoTrecho.CorredorAberto, segunda);
             Assert.False(ambulancia.SemRota);
-            Assert.Equal("C12 → C13 → C14 → C15", f.RotaComoTexto(ambulancia));
-            Assert.True(f.LogTem("Sem desvio de C11 até C15: AMB-01 passa com cautela por C13 (semáforo em falha)."));
+            Assert.Equal("C12 → C13 → C14 → C15", cenario.RotaComoTexto(ambulancia));
+            Assert.True(cenario.LogTem("Sem desvio de C11 até C15: AMB-01 passa com cautela por C13 (semáforo em falha)."));
         }
 
         [Fact(DisplayName = "RN06 · Se a ocorrência é onde a viatura já está, não há corredor para abrir")]
@@ -157,15 +157,15 @@ namespace CorredorVerde.Tests.Application.Service
         public void IniciarTrecho_DeveDevolverJaNoDestino_SemReservarNada_QuandoViaturaEstaNoLocal()
         {
             // Arrange: viatura em C11, ocorrência em C11
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C11", criticidade: 1);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C11", criticidade: 1);
 
             // Act
-            var resultado = f.Corredor.IniciarTrecho(ambulancia);
+            var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
 
             // Assert
             Assert.Equal(ResultadoTrecho.JaNoDestino, resultado);
-            Assert.True(f.NenhumCruzamentoReservado());
+            Assert.True(cenario.NenhumCruzamentoReservado());
         }
 
         [Fact(DisplayName = "RN08 · Liberar a viatura tira só as reservas dela; as de outra viatura continuam")]
@@ -173,19 +173,19 @@ namespace CorredorVerde.Tests.Application.Service
         public void LiberarTodas_DeveTirarSoAsReservasDaViatura_EDevolverOsCruzamentosLiberados()
         {
             // Arrange: dois corredores que se cruzam em C13
-            var f = CidadeFactory.Criar();
-            var ambulancia = f.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
-            var bombeiro = f.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
-            f.Corredor.IniciarTrecho(ambulancia);
-            f.Corredor.IniciarTrecho(bombeiro);
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia("AMB-01", de: "C11", ate: "C15", criticidade: 2);
+            var bombeiro = cenario.ColocarEmEmergencia("BOM-01", de: "C18", ate: "C3", criticidade: 1);
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            cenario.Corredor.IniciarTrecho(bombeiro);
 
             // Act
-            var liberados = f.Corredor.LiberarTodas(ambulancia);
+            var liberados = cenario.Corredor.LiberarTodas(ambulancia);
 
             // Assert: saíram os 4 da ambulância; em C13 sobrou só o bombeiro
             Assert.Equal(new[] { "C12", "C13", "C14", "C15" }, liberados);
-            Assert.Equal("nenhuma", f.ReservasComoTexto("C12"));
-            Assert.Equal("BOM-01 (NS)", f.ReservasComoTexto("C13"));
+            Assert.Equal("nenhuma", cenario.ReservasComoTexto("C12"));
+            Assert.Equal("BOM-01 (NS)", cenario.ReservasComoTexto("C13"));
         }
     }
 }
