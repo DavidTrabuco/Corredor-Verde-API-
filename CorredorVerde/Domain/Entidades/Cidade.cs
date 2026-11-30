@@ -35,11 +35,13 @@ namespace CorredorVerde.Domain.Entidades
 
         public string IdDe(int coluna, int linha) => "C" + (linha * Config.Colunas + coluna + 1);
 
-        // Monta a malha, os semáforos e as viaturas a partir da configuração
-        public void Reiniciar(SimulacaoOptions opcoes)
+        // Monta a malha, os semáforos e as viaturas a partir da configuração.
+        // Devolve os avisos do que não coube na malha e foi descartado ou ajustado, para quem chamou levar ao log.
+        public List<string> Reiniciar(SimulacaoOptions opcoes)
         {
             lock (Trava)
             {
+                var avisos = new List<string>();
                 Config = opcoes;
                 Cruzamentos.Clear();
                 Viaturas.Clear();
@@ -78,8 +80,15 @@ namespace CorredorVerde.Domain.Entidades
                     }
                 }
 
-                foreach (var h in opcoes.Hospitais.Where(h => Cruzamentos.ContainsKey(h.Cruzamento)))
+                foreach (var h in opcoes.Hospitais)
+                {
+                    if (!Cruzamentos.ContainsKey(h.Cruzamento))
+                    {
+                        avisos.Add($"{h.Nome} foi ignorado: o cruzamento {h.Cruzamento} não existe na malha.");
+                        continue;
+                    }
                     Hospitais.Add(new Hospital { Id = h.Id, Nome = h.Nome, Cruzamento = h.Cruzamento });
+                }
 
                 foreach (var b in opcoes.Bases)
                     Bases.Add(new Base { Nome = b.Nome, Cruzamento = b.Cruzamento, Tipo = b.Tipo });
@@ -88,6 +97,8 @@ namespace CorredorVerde.Domain.Entidades
                 {
                     var baseDoTipo = Bases.FirstOrDefault(b => b.Tipo == v.Tipo && Cruzamentos.ContainsKey(b.Cruzamento));
                     var cruzamento = baseDoTipo?.Cruzamento ?? IdDe(0, 0);
+                    if (baseDoTipo is null)
+                        avisos.Add($"{v.Id} não tem base válida para o tipo {v.Tipo}: começa em {cruzamento}.");
                     Viaturas[v.Id] = new Viatura
                     {
                         Id = v.Id,
@@ -98,6 +109,8 @@ namespace CorredorVerde.Domain.Entidades
                         Modo = v.Papel == PapelViatura.Reserva ? ModoViatura.Reserva : ModoViatura.Patrulha
                     };
                 }
+
+                return avisos;
             }
         }
     }
