@@ -19,7 +19,10 @@ namespace CorredorVerde.Application.Service
         {
             lock (_cidade.Trava)
             {
-                if (!_cidade.Cruzamentos.TryGetValue(id ?? string.Empty, out var cruzamento))
+                if (string.IsNullOrWhiteSpace(id))
+                    throw new ValidacaoException("Informe o cruzamento.");
+
+                if (!_cidade.Cruzamentos.TryGetValue(id, out var cruzamento))
                     throw new ValidacaoException($"Cruzamento {id} não existe na malha.");
                 return cruzamento;
             }

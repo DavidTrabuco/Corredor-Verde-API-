@@ -1,11 +1,28 @@
 using System.Diagnostics;
 using CorredorVerde.Domain.Enums;
+using CorredorVerde.Domain.Exceptions;
 using CorredorVerde.Tests.TestSupport;
 
 namespace CorredorVerde.Tests.Application.Service
 {
     public class MalhaServiceTests
     {
+        [Theory(DisplayName = "RNF04 · Cruzamento em branco é recusado com uma mensagem que pede o cruzamento, sem espaço sobrando")]
+        [InlineData("")]
+        [InlineData("   ")]
+        [Trait("Requisito", "RNF04")]
+        public void ObterCruzamento_DeveRecusar_QuandoOIdEstaEmBranco(string idEmBranco)
+        {
+            // Arrange
+            var f = CidadeFactory.Criar();
+
+            // Act
+            var erro = Assert.Throws<ValidacaoException>(() => f.Malha.ObterCruzamento(idEmBranco));
+
+            // Assert: a mensagem pede o cruzamento (antes saía "Cruzamento  não existe", com dois espaços)
+            Assert.Contains("Informe o cruzamento", erro.Message);
+            Assert.DoesNotContain("  ", erro.Message);
+        }
         [Fact(DisplayName = "RN05 · De qualquer cruzamento para qualquer outro, a rota tem o menor número de quarteirões")]
         [Trait("Requisito", "RN05")]
         public void MenorCaminho_DeveTerOMenorNumeroDeQuarteiroes_ParaTodosOsPares()
