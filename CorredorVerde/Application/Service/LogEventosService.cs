@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -40,8 +41,8 @@ namespace CorredorVerde.Application.Service
                     Contar(tag);
 
                 // Chamadas da API não contam como evento de negócio
-                if (tipo != TipoEvento.Api && listaTags.Any(t => t != "API"))
-                    Contar("RN14");
+                if (tipo != TipoEvento.Api && listaTags.Any(t => t != Tags.API))
+                    Contar(Tags.RN14);
 
                 return evento;
             }

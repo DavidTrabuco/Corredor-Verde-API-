@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using System.Text.Json;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -37,12 +38,12 @@ namespace CorredorVerde.API.Filtros
         private static string[] TagsDe(string caminho)
         {
             if (caminho.EndsWith("/saida") || caminho.EndsWith("/chegada"))
-                return new[] { "API", "UC01" };
+                return new[] { Tags.API, Tags.UC01 };
             if (caminho.Contains("/ocorrencias"))
-                return new[] { "API", "UC03" };
+                return new[] { Tags.API, Tags.UC03 };
             if (caminho.EndsWith("/falha"))
-                return new[] { "API", "UC09" };
-            return new[] { "API" };
+                return new[] { Tags.API, Tags.UC09 };
+            return new[] { Tags.API };
         }
     }
 }

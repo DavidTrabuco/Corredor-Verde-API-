@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Application.DTO.Response;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -29,7 +30,7 @@ namespace CorredorVerde.API.Controllers
         public IActionResult Alterar(string seq)
         {
             var metodo = Request.Method;
-            _logService.Registrar(new[] { "API", "RNF05" },
+            _logService.Registrar(new[] { Tags.API, Tags.RNF05 },
                 $"{metodo} {Request.Path} → 405: o log de eventos não pode ser alterado.",
                 TipoEvento.Api);
 
