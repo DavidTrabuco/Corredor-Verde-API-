@@ -2,6 +2,7 @@ using CorredorVerde.Application.DTO.Response;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Exceptions;
+using CorredorVerde.Application.Interfaces;
 using CorredorVerde.Domain.Interfaces;
 using CorredorVerde.Domain.Options;
 using Microsoft.Extensions.Options;

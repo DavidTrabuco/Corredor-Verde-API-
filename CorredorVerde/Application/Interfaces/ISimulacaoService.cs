@@ -1,6 +1,6 @@
 using CorredorVerde.Application.DTO.Response;
 
-namespace CorredorVerde.Domain.Interfaces
+namespace CorredorVerde.Application.Interfaces
 {
     // As leituras já saem como DTO, montadas dentro do lock:
     // assim o relógio não muda a cidade no meio da cópia.
