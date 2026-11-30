@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -7,9 +8,6 @@ namespace CorredorVerde.Application.Service
     // RN01, RN02, RN03: ciclo fixo com amarelo. RN07: só atravessa com verde. RN13: falha = piscante.
     public class SemaforoService : ISemaforoService
     {
-        // Tolerância para a soma de passos de 0,1 s não perder um tick por arredondamento
-        private const double Epsilon = 1e-9;
-
         private readonly Cidade _cidade;
         private readonly IMalhaService _malha;
         private readonly ILogEventosService _log;
@@ -84,7 +82,7 @@ namespace CorredorVerde.Application.Service
                     return;
                 }
 
-                if (!s.EmAmarelo && t - s.DesdeSeg >= cfg.VerdeSeg - Epsilon)
+                if (!s.EmAmarelo && t - s.DesdeSeg >= cfg.VerdeSeg - ToleranciaDeTempo.EpsilonSeg)
                 {
                     s.EmAmarelo = true;
                     s.DesdeSeg = t;
@@ -100,7 +98,7 @@ namespace CorredorVerde.Application.Service
 
         // RN02: o amarelo dura o tempo configurado inteiro (2 s) antes de a fase trocar
         private static bool AmareloTerminou(double desdeSeg, double amareloSeg, double agoraSeg)
-            => agoraSeg - desdeSeg >= amareloSeg - Epsilon;
+            => agoraSeg - desdeSeg >= amareloSeg - ToleranciaDeTempo.EpsilonSeg;
 
         // RN07: só atravessa com verde; em falha passa com cautela (RN13)
         public ResultadoTravessia PodeAtravessar(string cruzamentoId, Eixo eixo, string? viaturaId)
