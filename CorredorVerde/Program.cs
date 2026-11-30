@@ -22,7 +22,11 @@ builder.Services.AddOptions<CorsOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-builder.Services.AddControllers(o => o.Filters.Add<RegistroChamadaFilter>())
+builder.Services.AddControllers(o =>
+    {
+        o.Filters.Add<RegistroChamadaFilter>();
+        o.MensagensEmPortugues();
+    })
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     // Erros de validação do [ApiController] também saem como ProblemDetails em português (RNF04)
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ValidacaoExtensao.RespostaDeErro);
