@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -10,7 +11,6 @@ namespace CorredorVerde.Application.Service
     {
         // Passo máximo do relógio: com 4× de velocidade, 0,4 s viram 4 passos de 0,1 s (o amarelo continua com 2 s certinhos)
         private const double PassoSeg = 0.1;
-        private const double Epsilon = 1e-9;
 
         private readonly Cidade _cidade;
         private readonly ISemaforoService _semaforo;
@@ -28,7 +28,7 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 var resto = segundos;
-                while (resto > Epsilon)
+                while (resto > ToleranciaDeTempo.EpsilonSeg)
                 {
                     var passo = Math.Min(PassoSeg, resto);
                     Passo(passo);
@@ -47,7 +47,7 @@ namespace CorredorVerde.Application.Service
 
             foreach (var v in _cidade.Viaturas.Values.ToList())
             {
-                if (v.Modo == ModoViatura.Atendimento && v.AtendimentoAteSeg.HasValue && agora >= v.AtendimentoAteSeg.Value - Epsilon)
+                if (v.Modo == ModoViatura.Atendimento && v.AtendimentoAteSeg.HasValue && agora >= v.AtendimentoAteSeg.Value - ToleranciaDeTempo.EpsilonSeg)
                     _viatura.FimDoAtendimento(v);
                 else if (v.Modo == ModoViatura.Emergencia && v.SemRota && agora >= v.ProximaTentativaSeg)
                     _viatura.IniciarTrecho(v);
