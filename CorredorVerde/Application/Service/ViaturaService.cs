@@ -112,7 +112,7 @@ namespace CorredorVerde.Application.Service
                 v.Cruzamento = cruzamento;
                 v.IndoPara = null;
                 // A próxima espera neste cruzamento pode ir para o log de novo (RN07)
-                _cidade.JaLogado.Remove($"espera:{v.Id}:{cruzamento}");
+                _cidade.JaLogado.Remove(ChavesJaLogado.Espera(v.Id, cruzamento));
                 _log.Contar("UC01");
 
                 if (v.Modo == ModoViatura.Retorno)

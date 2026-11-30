@@ -122,7 +122,7 @@ namespace CorredorVerde.Application.Service
                     return new ResultadoTravessia(false, false, luz);
                 }
 
-                var chave = $"espera:{viaturaId}:{cruzamentoId}";
+                var chave = ChavesJaLogado.Espera(viatura.Id, cruzamentoId);
                 if (_cidade.JaLogado.Add(chave))
                 {
                     _log.Registrar(new[] { "RN07", "UC01" },
