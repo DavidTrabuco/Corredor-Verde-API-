@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Application.DTO.Response;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
@@ -110,7 +111,7 @@ namespace CorredorVerde.Application.Service
 
                 // RNF12: o que a configuração pediu e não coube na malha aparece no log, em vez de sumir em silêncio
                 foreach (var aviso in avisos)
-                    _log.Registrar(new[] { "RNF12" }, aviso, TipoEvento.Alerta);
+                    _log.Registrar(new[] { Tags.RNF12 }, aviso, TipoEvento.Alerta);
             }
         }
 

@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -37,7 +38,7 @@ namespace CorredorVerde.API.Extensao
             var http = contexto.HttpContext;
 
             var log = http.RequestServices.GetRequiredService<ILogEventosService>();
-            log.Registrar(new[] { "API", "RNF04" }, $"{http.Request.Method} {http.Request.Path} → 400: {detalhe}", TipoEvento.Erro);
+            log.Registrar(new[] { Tags.API, Tags.RNF04 }, $"{http.Request.Method} {http.Request.Path} → 400: {detalhe}", TipoEvento.Erro);
 
             var problema = new ProblemDetails
             {

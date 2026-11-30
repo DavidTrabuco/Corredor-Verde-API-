@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -47,7 +48,7 @@ namespace CorredorVerde.Application.Service
         private void Ligar(string id, Semaforo semaforo)
         {
             semaforo.EmFalha = true;
-            _log.Registrar(new[] { "RN13", "UC09" },
+            _log.Registrar(new[] { Tags.RN13, Tags.UC09 },
                 $"Semáforo de {id} em falha: amarelo piscante. Veículos param e seguem com cautela.",
                 TipoEvento.Alerta);
 
@@ -71,7 +72,7 @@ namespace CorredorVerde.Application.Service
                 if (v.IndoPara == id)
                     continue;
 
-                _log.Registrar(new[] { "RN13", "RN05", "UC09" },
+                _log.Registrar(new[] { Tags.RN13, Tags.RN05, Tags.UC09 },
                     $"A rota de {v.Id} passava por {id}. Recalculando para desviar.");
                 _corredor.LiberarTodas(v);
                 _viatura.IniciarTrecho(v);
@@ -85,7 +86,7 @@ namespace CorredorVerde.Application.Service
             semaforo.EixoVerde = Eixo.NS;
             semaforo.EmAmarelo = false;
             semaforo.DesdeSeg = _cidade.TempoSeg;
-            _log.Registrar(new[] { "RN13", "UC09" },
+            _log.Registrar(new[] { Tags.RN13, Tags.UC09 },
                 $"Falha de {cruzamento.Id} desligada: o ciclo normal recomeça.");
             _semaforo.Atualizar(cruzamento);
 

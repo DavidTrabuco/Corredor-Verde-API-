@@ -73,7 +73,7 @@ namespace CorredorVerde.Application.Service
                     {
                         s.EmAmarelo = true;
                         s.DesdeSeg = t;
-                        _log.Contar("RN02");
+                        _log.Contar(Tags.RN02);
                         return;
                     }
 
@@ -86,12 +86,12 @@ namespace CorredorVerde.Application.Service
                 {
                     s.EmAmarelo = true;
                     s.DesdeSeg = t;
-                    _log.Contar("RN02");
+                    _log.Contar(Tags.RN02);
                 }
                 else if (s.EmAmarelo && AmareloTerminou(s.DesdeSeg, cfg.AmareloSeg, t))
                 {
                     TrocarFase(s);
-                    _log.Contar("RN03");
+                    _log.Contar(Tags.RN03);
                 }
             }
         }
@@ -118,14 +118,14 @@ namespace CorredorVerde.Application.Service
                 // A espera só vai para o log quando a viatura está em emergência; fora disso, só conta
                 if (viatura is null || viatura.Modo != ModoViatura.Emergencia)
                 {
-                    _log.Contar("RN07");
+                    _log.Contar(Tags.RN07);
                     return new ResultadoTravessia(false, false, luz);
                 }
 
                 var chave = ChavesJaLogado.Espera(viatura.Id, cruzamentoId);
                 if (_cidade.JaLogado.Add(chave))
                 {
-                    _log.Registrar(new[] { "RN07", "UC01" },
+                    _log.Registrar(new[] { Tags.RN07, Tags.UC01 },
                         $"{viaturaId} parou na faixa de {cruzamentoId}: {luz.ToString().ToLowerInvariant()} para {NomeEixo(eixo)}. Espera o verde.");
                 }
 
@@ -156,8 +156,8 @@ namespace CorredorVerde.Application.Service
             s.EixoVerde = s.EixoVerde == Eixo.NS ? Eixo.LO : Eixo.NS;
             s.EmAmarelo = false;
             s.DesdeSeg = _cidade.TempoSeg;
-            _log.Contar("UC02");
-            _log.Contar("RN01");
+            _log.Contar(Tags.UC02);
+            _log.Contar(Tags.RN01);
         }
 
         public static string NomeEixo(Eixo eixo) => eixo == Eixo.NS ? "Norte-Sul" : "Leste-Oeste";

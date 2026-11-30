@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Exceptions;
@@ -51,7 +52,7 @@ namespace CorredorVerde.Application.Service
                 var origemDaViatura = v.Modo == ModoViatura.Reserva ? ", sai da reserva"
                     : v.Modo == ModoViatura.Retorno ? ", estava voltando à base"
                     : "";
-                _log.Registrar(new[] { "RN15", "UC03" },
+                _log.Registrar(new[] { Tags.RN15, Tags.UC03 },
                     $"{v.Id} é a viatura livre mais perto de {local} ({Quarteiroes(escolhida.Distancia)}{(outras.Length > 0 ? "; " + outras : "")}){origemDaViatura}.");
 
                 // Quem voltava para a base ou estava sem caminho começa do zero: a rota de volta é trocada pela do trecho 1 em IniciarTrecho
@@ -90,13 +91,13 @@ namespace CorredorVerde.Application.Service
                         v.Previsao.AddRange(trecho2);
                     }
 
-                    _log.Registrar(new[] { "UC03", "RN04" },
+                    _log.Registrar(new[] { Tags.UC03, Tags.RN04 },
                         $"{oc.Id} registrada em {local} (criticidade {crit}) para {v.Id}. Trechos: {v.IndoPara ?? v.Cruzamento} → {local} → {oc.Hospital?.Nome ?? "sem hospital alcançável"}.");
                 }
                 else
                 {
                     v.Previsao = new List<string>();
-                    _log.Registrar(new[] { "UC03", "RN11" },
+                    _log.Registrar(new[] { Tags.UC03, Tags.RN11 },
                         $"{oc.Id} registrada em {local} (criticidade {crit}) para {v.Id}. Bombeiros vão só até o local.");
                 }
 

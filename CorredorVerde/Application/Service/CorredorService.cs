@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
@@ -44,7 +45,7 @@ namespace CorredorVerde.Application.Service
                     if (caminho is not null)
                     {
                         var emFalha = caminho.Where(id => id != destino && _cidade.Cruzamentos[id].Semaforo.EmFalha);
-                        _log.Registrar(new[] { "RN13", "UC04" },
+                        _log.Registrar(new[] { Tags.RN13, Tags.UC04 },
                             $"Sem desvio de {origem} até {destino}: {viatura.Id} passa com cautela por {string.Join(", ", emFalha)} (semáforo em falha).",
                             TipoEvento.Alerta);
                     }
@@ -60,7 +61,7 @@ namespace CorredorVerde.Application.Service
                     var chave = ChavesJaLogado.SemRota(viatura.Id, destino, viatura.Trecho);
                     if (_cidade.JaLogado.Add(chave))
                     {
-                        _log.Registrar(new[] { "RN13", "RNF03", "UC04" },
+                        _log.Registrar(new[] { Tags.RN13, Tags.RNF03, Tags.UC04 },
                             $"Sem caminho de {origem} até {destino}: semáforos em falha bloqueiam a passagem. {viatura.Id} foi avisada e aguarda.",
                             TipoEvento.Alerta);
                     }
@@ -86,9 +87,9 @@ namespace CorredorVerde.Application.Service
                     });
                 }
 
-                _log.Contar("RN05");
+                _log.Contar(Tags.RN05);
                 var plural = rota.Count > 1 ? "s" : "";
-                _log.Registrar(new[] { "RN06", "UC04" },
+                _log.Registrar(new[] { Tags.RN06, Tags.UC04 },
                     $"Corredor verde aberto para {viatura.Id} (trecho {viatura.Trecho}, {rota.Count} cruzamento{plural}): {string.Join(" → ", rota.Select(r => r.Cruzamento))}.");
 
                 // Só depois de reservar tudo: confere conflitos e já começa a puxar o verde (amarelo de 2 s antes)
@@ -126,7 +127,7 @@ namespace CorredorVerde.Application.Service
                         ? $"criticidade {vencedor.Criticidade} vence {reserva.Criticidade}"
                         : $"mesma criticidade ({vencedor.Criticidade}); {vencedor.OcorrenciaId} foi registrada primeiro";
 
-                    _log.Registrar(new[] { "RN12", "UC08" },
+                    _log.Registrar(new[] { Tags.RN12, Tags.UC08 },
                         $"Conflito em {cruzamento.Id}: {vencedor.ViaturaId} ({SemaforoService.NomeEixo(vencedor.Eixo)}) passa antes de {reserva.ViaturaId} ({SemaforoService.NomeEixo(reserva.Eixo)}), {motivo}.",
                         TipoEvento.Alerta);
                 }

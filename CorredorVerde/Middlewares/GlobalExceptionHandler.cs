@@ -1,3 +1,4 @@
+using CorredorVerde.Domain;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Exceptions;
 using CorredorVerde.Domain.Interfaces;
@@ -43,7 +44,7 @@ namespace CorredorVerde.Middlewares
                 _logger.LogInformation("{Excecao} em {Caminho}: {Mensagem}", ex.GetType().Name, http.Request.Path, ex.Message);
 
                 // RNF04: a recusa também aparece no log de eventos da maquete
-                _logEventos.Registrar(new[] { "API", "RNF04" },
+                _logEventos.Registrar(new[] { Tags.API, Tags.RNF04 },
                     $"{http.Request.Method} {http.Request.Path} → {status}: {ex.Message}",
                     TipoEvento.Erro);
             }
