@@ -24,5 +24,21 @@ namespace CorredorVerde.Domain.Entidades
         public bool SemRota { get; set; }
         public double? AtendimentoAteSeg { get; set; }
         public double ProximaTentativaSeg { get; set; }
+
+        // Fim do serviço de emergência: sem ocorrência, trecho, previsão nem atendimento marcado
+        public void EncerrarOcorrencia()
+        {
+            Ocorrencia = null;
+            Trecho = 0;
+            Previsao = new List<string>();
+            AtendimentoAteSeg = null;
+        }
+
+        // Apaga a rota calculada e o aviso de que estava sem caminho
+        public void LimparRota()
+        {
+            Rota = new List<PassoRota>();
+            SemRota = false;
+        }
     }
 }
