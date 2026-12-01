@@ -7,6 +7,9 @@ namespace CorredorVerde.Tests.Application.Service
 {
     public class MalhaServiceTests
     {
+        // RNF07: tempo máximo para calcular uma rota na malha de 20 cruzamentos
+        private const long LimiteDaRotaMs = 50;
+
         [Theory(DisplayName = "RNF04 · Cruzamento em branco é recusado com uma mensagem que pede o cruzamento, sem espaço sobrando")]
         [InlineData("")]
         [InlineData("   ")]
@@ -23,6 +26,7 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.Contains("Informe o cruzamento", erro.Message);
             Assert.DoesNotContain("  ", erro.Message);
         }
+
         [Fact(DisplayName = "RN05 · De qualquer cruzamento para qualquer outro, a rota tem o menor número de quarteirões")]
         [Trait("Requisito", "RN05")]
         public void MenorCaminho_DeveTerOMenorNumeroDeQuarteiroes_ParaTodosOsPares()
@@ -30,16 +34,11 @@ namespace CorredorVerde.Tests.Application.Service
             // Arrange
             var cenario = CidadeFactory.Criar();
 
-            // Act + Assert: testa os 20 × 20 = 400 pares de cruzamentos
+            // Act + Assert: a mesma propriedade conferida nos 20 × 20 = 400 pares de cruzamentos
             foreach (var origem in cenario.IdsDosCruzamentos())
             {
                 foreach (var destino in cenario.IdsDosCruzamentos())
-                {
-                    var caminho = cenario.Malha.MenorCaminho(origem, destino);
-
-                    Assert.NotNull(caminho);
-                    Assert.Equal(cenario.QuarteiroesEntre(origem, destino), caminho.Count);
-                }
+                    Assert.Equal(cenario.QuarteiroesEntre(origem, destino), cenario.Malha.MenorCaminho(origem, destino)?.Count);
             }
         }
 
@@ -53,10 +52,10 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.ColocarEmFalha("C12");
 
             // Act
-            var caminho = cenario.CaminhoComoTexto("C11", "C13");
+            var caminho = cenario.Malha.MenorCaminho("C11", "C13");
 
-            // Assert: sem falha seria "C12 → C13"
-            Assert.Equal("C6 → C7 → C8 → C13", caminho);
+            // Assert: sem falha seria C12 e C13
+            Assert.Equal(["C6", "C7", "C8", "C13"], caminho);
         }
 
         [Fact(DisplayName = "RN13 · Se todos os vizinhos do destino estão em falha, não existe caminho")]
@@ -71,7 +70,7 @@ namespace CorredorVerde.Tests.Application.Service
             // Act
             var caminho = cenario.Malha.MenorCaminho("C11", "C15");
 
-            // Assert: null = "não tem caminho"
+            // Assert: null quer dizer "não tem caminho"
             Assert.Null(caminho);
         }
 
@@ -84,10 +83,10 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.ColocarEmFalha("C13");
 
             // Act
-            var caminho = cenario.CaminhoComoTexto("C11", "C13");
+            var caminho = cenario.Malha.MenorCaminho("C11", "C13");
 
             // Assert
-            Assert.Equal("C12 → C13", caminho);
+            Assert.Equal(["C12", "C13"], caminho);
         }
 
         [Fact(DisplayName = "RNF07 · Calcular a rota mais longa da malha (C1 até C20) leva no máximo 50 ms")]
@@ -105,41 +104,54 @@ namespace CorredorVerde.Tests.Application.Service
             cronometro.Stop();
 
             // Assert
-            Assert.True(cronometro.ElapsedMilliseconds <= 50);
+            Assert.InRange(cronometro.ElapsedMilliseconds, 0, LimiteDaRotaMs);
         }
 
-        [Fact(DisplayName = "RN04 · A ambulância leva o paciente ao hospital mais perto do local")]
+        // C14 fica a 2 quarteirões do Hospital Sul; C2 fica a 1 do Hospital Norte
+        [Theory(DisplayName = "RN04 · A ambulância leva o paciente ao hospital mais perto do local")]
+        [InlineData("C14", LugaresDeTeste.NomeDoHospitalSul)]
+        [InlineData("C2", LugaresDeTeste.NomeDoHospitalNorte)]
         [Trait("Requisito", "RN04")]
-        public void HospitalMaisProximo_DeveEscolherOHospitalComMenorCaminho()
+        public void HospitalMaisProximo_DeveEscolherOHospitalComMenorCaminho(string local, string hospitalEsperado)
         {
             // Arrange
             var cenario = CidadeFactory.Criar();
 
-            // Act: C14 fica a 2 quarteirões do Hospital Sul; C2 fica a 1 do Hospital Norte
-            var hospitalDeC14 = cenario.Malha.HospitalMaisProximo("C14");
-            var hospitalDeC2 = cenario.Malha.HospitalMaisProximo("C2");
+            // Act
+            var hospital = cenario.Malha.HospitalMaisProximo(local);
 
             // Assert
-            Assert.Equal("Hospital Sul", hospitalDeC14?.Nome);
-            Assert.Equal("Hospital Norte", hospitalDeC2?.Nome);
+            Assert.Equal(hospitalEsperado, hospital?.Nome);
+        }
+
+        [Fact(DisplayName = "RN13 · Sem hospital alcançável desviando das falhas, vale o mais perto passando por elas")]
+        [Trait("Requisito", "RN13")]
+        [Trait("Requisito", "RN04")]
+        public void HospitalMaisProximo_DeveAceitarPassarPelasFalhas_QuandoNaoHaOutroJeito()
+        {
+            // Arrange: os três vizinhos de C15 em falha; passando por eles, o Hospital Sul fica a 3 quarteirões e o Norte a 4
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C10", "C14", "C20");
+
+            // Act
+            var hospital = cenario.Malha.HospitalMaisProximo("C15");
+
+            // Assert
+            Assert.Equal(LugaresDeTeste.NomeDoHospitalSul, hospital?.Nome);
         }
 
         [Fact(DisplayName = "RN06 · Cada passo da rota diz por qual eixo a viatura chega (é esse eixo que ganha o verde)")]
         [Trait("Requisito", "RN06")]
         public void MontarRota_DeveInformarOEixoDeChegadaEmCadaCruzamento()
         {
-            // Arrange: de C11 a C8 o caminho é C6 → C7 → C8
+            // Arrange: de C11, sobe para C6 e depois anda para o Leste até C8
             var cenario = CidadeFactory.Criar();
-            var caminho = cenario.Malha.MenorCaminho("C11", "C8");
-            Assert.NotNull(caminho);
 
             // Act
-            var rota = cenario.Malha.MontarRota("C11", caminho);
+            var rota = cenario.Malha.MontarRota("C11", ["C6", "C7", "C8"]);
 
-            // Assert: sobe para C6 (Norte-Sul) e depois anda para o Leste até C8 (Leste-Oeste)
-            Assert.Equal(Eixo.NS, rota[0].Eixo);
-            Assert.Equal(Eixo.LO, rota[1].Eixo);
-            Assert.Equal(Eixo.LO, rota[2].Eixo);
+            // Assert: chega a C6 pelo Norte-Sul e a C7 e C8 pelo Leste-Oeste
+            Assert.Equal([Eixo.NS, Eixo.LO, Eixo.LO], rota.Eixos());
         }
     }
 }
