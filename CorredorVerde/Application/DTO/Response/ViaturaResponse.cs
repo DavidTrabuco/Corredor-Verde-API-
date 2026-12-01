@@ -22,10 +22,10 @@ namespace CorredorVerde.Application.DTO.Response
         public bool SemRota { get; set; }
 
         // Cruzamentos que faltam no trecho atual (vazia fora da emergência e do retorno)
-        public List<PassoRotaResponse> Rota { get; set; } = new();
+        public List<PassoRotaResponse> Rota { get; set; } = [];
 
         // Trecho 2 previsto (local → hospital), só no trecho 1 da ambulância
-        public List<string> Previsao { get; set; } = new();
+        public List<string> Previsao { get; set; } = [];
 
         public string? OcorrenciaId { get; set; }
         public double AtendimentoRestanteSeg { get; set; }
@@ -43,8 +43,8 @@ namespace CorredorVerde.Application.DTO.Response
             Trecho = viatura.Trecho,
             Destino = viatura.Destino,
             SemRota = viatura.SemRota,
-            Rota = viatura.Rota.Select(PassoRotaResponse.De).ToList(),
-            Previsao = viatura.Previsao.ToList(),
+            Rota = [.. viatura.Rota.Select(PassoRotaResponse.De)],
+            Previsao = [.. viatura.Previsao],
             OcorrenciaId = viatura.Ocorrencia?.Id,
             AtendimentoRestanteSeg = viatura.Modo == ModoViatura.Atendimento && viatura.AtendimentoAteSeg.HasValue
                 ? Math.Round(Math.Max(0, viatura.AtendimentoAteSeg.Value - tempoSeg), 2)

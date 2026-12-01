@@ -8,33 +8,16 @@ namespace CorredorVerde.Application.Service
 {
     // UC01, UC06, UC07: a maquete avisa quando a viatura sai de um cruzamento e quando chega ao próximo.
     // RN09: atendimento no local e ida ao hospital. RN10: recalcula a rota quando a viatura sai dela.
-    // RN11: bombeiros não vão ao hospital. RN15: a patrulha volta a patrulhar; a reserva volta à base sem corredor.
-    public class ViaturaService : IViaturaService
+    // RN11: bombeiros não vão ao hospital. A volta depois do serviço (RN15) fica no RetornoService.
+    public class ViaturaService(Cidade cidade, IMalhaService malha, ISemaforoService semaforo, ICorredorService corredor,
+        IRetornoService retorno, ILogEventosService log) : IViaturaService
     {
-        private readonly Cidade _cidade;
-        private readonly IMalhaService _malha;
-        private readonly ISemaforoService _semaforo;
-        private readonly ICorredorService _corredor;
-        private readonly ILogEventosService _log;
-
-        public ViaturaService(Cidade cidade, IMalhaService malha, ISemaforoService semaforo, ICorredorService corredor, ILogEventosService log)
-        {
-            _cidade = cidade;
-            _malha = malha;
-            _semaforo = semaforo;
-            _corredor = corredor;
-            _log = log;
-        }
-
-        public Viatura Obter(string id)
-        {
-            lock (_cidade.Trava)
-            {
-                if (!_cidade.Viaturas.TryGetValue(id, out var viatura))
-                    throw new NaoEncontradoException($"Viatura {id} não existe.");
-                return viatura;
-            }
-        }
+        private readonly Cidade _cidade = cidade;
+        private readonly IMalhaService _malha = malha;
+        private readonly ISemaforoService _semaforo = semaforo;
+        private readonly ICorredorService _corredor = corredor;
+        private readonly IRetornoService _retorno = retorno;
+        private readonly ILogEventosService _log = log;
 
         // A viatura saiu de "de" e entrou na rua que vai até "para"
         public void Saida(string viaturaId, string de, string para)
@@ -52,11 +35,9 @@ namespace CorredorVerde.Application.Service
                 v.Cruzamento = de;
                 v.IndoPara = para;
 
-                // Voltando para a base: se pegou outra rua, só refaz o caminho (não tem corredor para liberar)
                 if (v.Modo == ModoViatura.Retorno)
                 {
-                    if (v.SemRota || (v.Rota.Count > 0 && v.Rota[0].Cruzamento != para))
-                        IniciarRetorno(v);
+                    _retorno.Saida(v, para);
                     return;
                 }
 
@@ -76,33 +57,8 @@ namespace CorredorVerde.Application.Service
             }
         }
 
-        // RN10: a viatura entrou numa rua fora da rota. Refaz o trecho e avisa quais cruzamentos saíram do trajeto.
-        private void RecalcularTrechoForaDaRota(Viatura v, string de, string para)
-        {
-            var antes = v.Rota.Select(r => r.Cruzamento).ToList();
-            _log.Registrar(new[] { Tags.RN10, Tags.UC07 },
-                $"{v.Id} saiu da rota em {de} (foi para {para}, a rota pedia {antes[0]}). Recalculando o trecho.",
-                TipoEvento.Alerta);
-
-            RefazerTrecho(v);
-
-            var depois = v.Rota.Select(r => r.Cruzamento).ToHashSet();
-            var soltos = antes.Where(c => !depois.Contains(c)).ToList();
-            if (soltos.Count > 0)
-            {
-                _log.Registrar(new[] { Tags.RN10, Tags.RN08 },
-                    $"Saíram do trajeto e voltaram ao ciclo normal: {string.Join(", ", soltos)}.");
-            }
-        }
-
-        // RN10: solta os cruzamentos reservados e abre o corredor de novo a partir de onde a viatura está
-        private void RefazerTrecho(Viatura v)
-        {
-            _corredor.LiberarTodas(v);
-            IniciarTrecho(v);
-        }
-
-        // A viatura chegou ao centro do cruzamento
+        // A viatura chegou ao centro do cruzamento. Não confere se ele é vizinho do anterior: se um sensor da maquete
+        // perder um cruzamento, a API segue a viatura de onde ela está (fora da rota, a RN10 refaz o trecho).
         public void Chegada(string viaturaId, string cruzamento)
         {
             lock (_cidade.Trava)
@@ -114,17 +70,10 @@ namespace CorredorVerde.Application.Service
                 v.IndoPara = null;
                 // A próxima espera neste cruzamento pode ir para o log de novo (RN07)
                 _cidade.JaLogado.Remove(ChavesJaLogado.Espera(v.Id, cruzamento));
-                _log.Contar(Tags.UC01);
 
                 if (v.Modo == ModoViatura.Retorno)
                 {
-                    if (v.Rota.Count > 0 && v.Rota[0].Cruzamento == cruzamento)
-                        v.Rota.RemoveAt(0);
-
-                    if (cruzamento == v.Base)
-                        ChegouNaBase(v);
-                    else if (v.Rota.Count == 0 || v.SemRota)
-                        IniciarRetorno(v);
+                    _retorno.Chegada(v, cruzamento);
                     return;
                 }
 
@@ -137,14 +86,14 @@ namespace CorredorVerde.Application.Service
                     v.Rota.RemoveAt(0);
                     if (_semaforo.Liberar(_cidade.Cruzamentos[cruzamento], v.Id))
                     {
-                        _log.Registrar(new[] { Tags.RN08, Tags.UC06 },
+                        _log.Registrar([Tags.RN08, Tags.UC06],
                             $"{v.Id} passou por {cruzamento}: cruzamento liberado, volta ao ciclo normal.");
                     }
                 }
                 else if (cruzamento != v.Destino && !v.SemRota)
                 {
                     // RN10: chegou a um cruzamento que não estava na rota
-                    _log.Registrar(new[] { Tags.RN10, Tags.UC07 },
+                    _log.Registrar([Tags.RN10, Tags.UC07],
                         $"{v.Id} chegou a {cruzamento}, fora da rota. Recalculando o trecho.",
                         TipoEvento.Alerta);
                     RefazerTrecho(v);
@@ -165,6 +114,19 @@ namespace CorredorVerde.Application.Service
             }
         }
 
+        // Para quem ficou sem caminho ou teve o caminho bloqueado por uma falha (RN13): na emergência, solta o corredor
+        // e abre de novo; voltando para a base, só refaz a volta. Nos outros modos não há rota a refazer.
+        public void RefazerRota(Viatura viatura)
+        {
+            lock (_cidade.Trava)
+            {
+                if (viatura.Modo == ModoViatura.Emergencia)
+                    RefazerTrecho(viatura);
+                else if (viatura.Modo == ModoViatura.Retorno)
+                    _retorno.IniciarRetorno(viatura);
+            }
+        }
+
         // RN09: no local, 4 s de atendimento. No hospital (trecho 2), a ocorrência é encerrada.
         public void ChegouAoDestino(Viatura viatura)
         {
@@ -173,15 +135,16 @@ namespace CorredorVerde.Application.Service
                 var oc = viatura.Ocorrencia
                     ?? throw new InvalidOperationException($"{viatura.Id} chegou ao destino sem ocorrência.");
 
+                // Chegou: a rota acabou e a marca de "sem caminho" também (senão o trecho 2 pularia o aviso e a espera da RN13)
                 _corredor.LiberarTodas(viatura);
-                viatura.Rota = new List<PassoRota>();
+                viatura.LimparRota();
 
                 if (viatura.Trecho == Viatura.TrechoAteOLocal)
                 {
                     viatura.Modo = ModoViatura.Atendimento;
                     viatura.AtendimentoAteSeg = _cidade.TempoSeg + _cidade.Config.AtendimentoSeg;
                     oc.Status = StatusOcorrencia.EmAtendimento;
-                    _log.Registrar(new[] { Tags.RN09, Tags.UC05 },
+                    _log.Registrar([Tags.RN09, Tags.UC05],
                         $"{viatura.Id} chegou ao local de {oc.Id} ({oc.Cruzamento}). Atendimento de {_cidade.Config.AtendimentoSeg} s.");
                     return;
                 }
@@ -190,9 +153,9 @@ namespace CorredorVerde.Application.Service
                 oc.EncerradaEmSeg = _cidade.TempoSeg;
                 var hospital = oc.Hospital;
                 var lugar = hospital is null ? viatura.Cruzamento : $"{hospital.Nome} ({hospital.Cruzamento})";
-                _log.Registrar(new[] { Tags.RN09, Tags.UC05 },
+                _log.Registrar([Tags.RN09, Tags.UC05],
                     $"{viatura.Id} chegou ao {lugar}. {oc.Id} encerrada.");
-                TerminarServico(viatura);
+                _retorno.TerminarServico(viatura);
             }
         }
 
@@ -206,7 +169,7 @@ namespace CorredorVerde.Application.Service
 
                 if (viatura.Tipo != TipoViatura.Ambulancia)
                 {
-                    EncerrarNoLocal(viatura, oc, new[] { Tags.RN11, Tags.UC05 },
+                    EncerrarNoLocal(viatura, oc, [Tags.RN11, Tags.UC05],
                         $"{viatura.Id} encerrou {oc.Id} no local. Bombeiros não seguem ao hospital.");
                     return;
                 }
@@ -215,7 +178,7 @@ namespace CorredorVerde.Application.Service
                 var hospital = _malha.HospitalMaisProximo(oc.Cruzamento) ?? oc.Hospital ?? _cidade.Hospitais.FirstOrDefault();
                 if (hospital is null)
                 {
-                    EncerrarNoLocal(viatura, oc, new[] { Tags.RN09, Tags.UC05 },
+                    EncerrarNoLocal(viatura, oc, [Tags.RN09, Tags.UC05],
                         $"{viatura.Id} encerrou {oc.Id} no local: não há hospital configurado.");
                     return;
                 }
@@ -225,120 +188,44 @@ namespace CorredorVerde.Application.Service
                 viatura.Modo = ModoViatura.Emergencia;
                 viatura.Trecho = Viatura.TrechoAteOHospital;
                 viatura.Destino = hospital.Cruzamento;
-                viatura.Previsao = new List<string>();
+                viatura.Previsao = [];
                 viatura.AtendimentoAteSeg = null;
 
-                _log.Registrar(new[] { Tags.RN09, Tags.RN04, Tags.UC05 },
+                _log.Registrar([Tags.RN09, Tags.RN04, Tags.UC05],
                     $"Atendimento de {oc.Id} concluído. {viatura.Id} segue ao {hospital.Nome}, o hospital mais próximo.");
                 IniciarTrecho(viatura);
             }
         }
 
-        // RN15: a viatura de reserva volta para a base; a de patrulha volta a patrulhar dali mesmo
-        public void TerminarServico(Viatura viatura)
-        {
-            lock (_cidade.Trava)
-            {
-                if (viatura.Papel == PapelViatura.Reserva)
-                {
-                    _log.Registrar(new[] { Tags.RN15, Tags.UC05 },
-                        $"{viatura.Id} é de reserva: terminou o serviço e volta {NomeBase(viatura, "para")}, sem corredor verde.");
-                    IniciarRetorno(viatura);
-                    return;
-                }
+        private Viatura Obter(string id) =>
+            _cidade.Viaturas.TryGetValue(id, out var viatura)
+                ? viatura
+                : throw new NaoEncontradoException($"Viatura {id} não existe.");
 
-                VoltarAPatrulha(viatura);
-                _log.Registrar(new[] { Tags.RN15, Tags.UC05 },
-                    $"{viatura.Id} terminou o serviço e volta a patrulhar a partir de {viatura.IndoPara ?? viatura.Cruzamento}.");
+        // RN10: a viatura entrou numa rua fora da rota. Refaz o trecho e avisa quais cruzamentos saíram do trajeto.
+        private void RecalcularTrechoForaDaRota(Viatura v, string de, string para)
+        {
+            List<string> antes = [.. v.Rota.Select(r => r.Cruzamento)];
+            _log.Registrar([Tags.RN10, Tags.UC07],
+                $"{v.Id} saiu da rota em {de} (foi para {para}, a rota pedia {antes[0]}). Recalculando o trecho.",
+                TipoEvento.Alerta);
+
+            RefazerTrecho(v);
+
+            var depois = v.Rota.Select(r => r.Cruzamento).ToHashSet();
+            var soltos = antes.Where(c => !depois.Contains(c)).ToList();
+            if (soltos.Count > 0)
+            {
+                _log.Registrar([Tags.RN10, Tags.RN08],
+                    $"Saíram do trajeto e voltaram ao ciclo normal: {string.Join(", ", soltos)}.");
             }
         }
 
-        // RN15: volta para a base pelo menor caminho, sem corredor verde (não reserva cruzamentos)
-        public void IniciarRetorno(Viatura viatura)
+        // RN10: solta os cruzamentos reservados e abre o corredor de novo a partir de onde a viatura está
+        private void RefazerTrecho(Viatura v)
         {
-            lock (_cidade.Trava)
-            {
-                viatura.Modo = ModoViatura.Retorno;
-                viatura.EncerrarOcorrencia();
-                viatura.Destino = viatura.Base;
-
-                if (viatura.IndoPara is null && viatura.Cruzamento == viatura.Base)
-                {
-                    ChegouNaBase(viatura);
-                    return;
-                }
-
-                var origem = viatura.IndoPara ?? viatura.Cruzamento;
-                var caminho = _malha.MenorCaminho(origem, viatura.Base);
-                // RN13: já esperou 1 s sem desvio, então volta passando com cautela pelos cruzamentos em falha
-                if (caminho is null && viatura.SemRota)
-                    caminho = _malha.MenorCaminho(origem, viatura.Base, passarPelasFalhas: true);
-                if (caminho is null)
-                {
-                    // O temporizador tenta de novo em 1 s
-                    viatura.SemRota = true;
-                    viatura.Rota = new List<PassoRota>();
-                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
-                    return;
-                }
-
-                viatura.SemRota = false;
-                viatura.Rota = _malha.MontarRotaDaViatura(viatura, caminho);
-            }
-        }
-
-        public void ChegouNaBase(Viatura viatura)
-        {
-            lock (_cidade.Trava)
-            {
-                viatura.LimparRota();
-                viatura.Destino = null;
-                viatura.Cruzamento = viatura.Base;
-                viatura.IndoPara = null;
-
-                if (viatura.Papel == PapelViatura.Reserva)
-                {
-                    viatura.Modo = ModoViatura.Reserva;
-                    _log.Registrar(new[] { Tags.RN15 }, $"{viatura.Id} chegou {NomeBase(viatura, "a")} e ficou de reserva.");
-                    return;
-                }
-
-                VoltarAPatrulha(viatura);
-                _log.Registrar(new[] { Tags.RN15 }, $"{viatura.Id} passou {NomeBase(viatura, "por")} e voltou a patrulhar.");
-            }
-        }
-
-        public void VoltarAPatrulha(Viatura viatura)
-        {
-            lock (_cidade.Trava)
-            {
-                viatura.Modo = ModoViatura.Patrulha;
-                viatura.EncerrarOcorrencia();
-                viatura.Destino = null;
-                viatura.LimparRota();
-            }
-        }
-
-        // "à Base do SAMU", "ao Quartel dos Bombeiros", "pela Base do SAMU", "no Quartel dos Bombeiros"...
-        public static string NomeBase(string nome, string preposicao)
-        {
-            var masculino = nome.StartsWith("Quartel", StringComparison.OrdinalIgnoreCase);
-            var forma = preposicao switch
-            {
-                "a" => masculino ? "ao" : "à",
-                "por" => masculino ? "pelo" : "pela",
-                "para" => masculino ? "para o" : "para a",
-                "em" => masculino ? "no" : "na",
-                _ => preposicao
-            };
-            return $"{forma} {nome}";
-        }
-
-        private string NomeBase(Viatura viatura, string preposicao)
-        {
-            var baseDaViatura = _cidade.Bases.FirstOrDefault(b => b.Cruzamento == viatura.Base);
-            var nome = baseDaViatura?.Nome ?? $"base {viatura.Base}";
-            return NomeBase(nome, preposicao);
+            _corredor.LiberarTodas(v);
+            IniciarTrecho(v);
         }
 
         private void EncerrarNoLocal(Viatura viatura, Ocorrencia oc, string[] tags, string mensagem)
@@ -346,7 +233,7 @@ namespace CorredorVerde.Application.Service
             oc.Status = StatusOcorrencia.Encerrada;
             oc.EncerradaEmSeg = _cidade.TempoSeg;
             _log.Registrar(tags, mensagem);
-            TerminarServico(viatura);
+            _retorno.TerminarServico(viatura);
         }
     }
 }

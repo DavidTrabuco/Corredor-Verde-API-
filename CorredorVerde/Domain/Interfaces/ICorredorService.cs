@@ -6,7 +6,6 @@ namespace CorredorVerde.Domain.Interfaces
     public interface ICorredorService
     {
         ResultadoTrecho IniciarTrecho(Viatura viatura);
-        void VerificarConflito(Cruzamento cruzamento);
         List<string> LiberarTodas(Viatura viatura);
     }
 }

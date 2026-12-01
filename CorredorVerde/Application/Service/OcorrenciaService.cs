@@ -8,7 +8,7 @@ namespace CorredorVerde.Application.Service
 {
     // UC03: registrar emergência. RN04: a ambulância tem dois trechos (local e hospital mais próximo).
     // RN15: vai a viatura livre do tipo pedido mais perto do local; em empate, a da patrulha.
-    public class OcorrenciaService : IOcorrenciaService
+    public class OcorrenciaService(Cidade cidade, IMalhaService malha, IViaturaService viatura, ILogEventosService log) : IOcorrenciaService
     {
         // RNF04: a criticidade vai de 1 (mais grave) a 3 (menos grave)
         private const int CriticidadeMinima = 1;
@@ -17,18 +17,10 @@ namespace CorredorVerde.Application.Service
         // Distância de quem não tem caminho até o local (fica por último na escolha)
         private const int SemCaminho = int.MaxValue;
 
-        private readonly Cidade _cidade;
-        private readonly IMalhaService _malha;
-        private readonly IViaturaService _viatura;
-        private readonly ILogEventosService _log;
-
-        public OcorrenciaService(Cidade cidade, IMalhaService malha, IViaturaService viatura, ILogEventosService log)
-        {
-            _cidade = cidade;
-            _malha = malha;
-            _viatura = viatura;
-            _log = log;
-        }
+        private readonly Cidade _cidade = cidade;
+        private readonly IMalhaService _malha = malha;
+        private readonly IViaturaService _viatura = viatura;
+        private readonly ILogEventosService _log = log;
 
         public Ocorrencia Registrar(string? tipo, string? cruzamento, int? criticidade)
         {
@@ -53,7 +45,10 @@ namespace CorredorVerde.Application.Service
             var tipoViatura = LerTipo(tipo);
             var local = _malha.ObterCruzamento(cruzamento).Id;
             if (criticidade is null || criticidade < CriticidadeMinima || criticidade > CriticidadeMaxima)
-                throw new ValidacaoException($"Criticidade {criticidade} inválida: use 1, 2 ou 3.");
+            {
+                var aceitas = Enumerable.Range(CriticidadeMinima, CriticidadeMaxima - CriticidadeMinima + 1).Select(c => c.ToString());
+                throw new ValidacaoException($"Criticidade {criticidade} inválida: use {TextoDoLog.ListarComOu(aceitas)}.");
+            }
 
             return new Pedido(tipoViatura, local, criticidade.Value);
         }
@@ -71,7 +66,7 @@ namespace CorredorVerde.Application.Service
             var origemDaViatura = v.Modo == ModoViatura.Reserva ? ", sai da reserva"
                 : v.Modo == ModoViatura.Retorno ? ", estava voltando à base"
                 : "";
-            _log.Registrar(new[] { Tags.RN15, Tags.UC03 },
+            _log.Registrar([Tags.RN15, Tags.UC03],
                 $"{v.Id} é a viatura livre mais perto de {pedido.Local} ({Quarteiroes(escolhida.Distancia)}{(outras.Length > 0 ? "; " + outras : "")}){origemDaViatura}.");
 
             return v;
@@ -109,11 +104,11 @@ namespace CorredorVerde.Application.Service
         private void DefinirTrechos(Ocorrencia oc, Viatura v)
         {
             var local = oc.Cruzamento;
-            v.Previsao = new List<string>();
+            v.Previsao = [];
 
             if (v.Tipo != TipoViatura.Ambulancia)
             {
-                _log.Registrar(new[] { Tags.UC03, Tags.RN11 },
+                _log.Registrar([Tags.UC03, Tags.RN11],
                     $"{oc.Id} registrada em {local} (criticidade {oc.Criticidade}) para {v.Id}. Bombeiros vão só até o local.");
                 return;
             }
@@ -129,9 +124,10 @@ namespace CorredorVerde.Application.Service
                 v.Previsao.AddRange(trecho2);
             }
 
-            _log.Registrar(new[] { Tags.UC03, Tags.RN04 },
+            _log.Registrar([Tags.UC03, Tags.RN04],
                 $"{oc.Id} registrada em {local} (criticidade {oc.Criticidade}) para {v.Id}. Trechos: {v.IndoPara ?? v.Cruzamento} → {local} → {oc.Hospital?.Nome ?? "sem hospital alcançável"}.");
         }
+
         // RN15: livres = patrulhando, de reserva ou voltando para a base.
         // Ordem: menos quarteirões; em empate, a da patrulha; depois o ID.
         private List<Candidata> OrdenarCandidatas(TipoViatura tipo, string destino)
@@ -151,11 +147,10 @@ namespace CorredorVerde.Application.Service
                 candidatas.Add(new Candidata(v, distancia));
             }
 
-            return candidatas
+            return [.. candidatas
                 .OrderBy(c => c.Distancia)
                 .ThenBy(c => c.Viatura.Papel == PapelViatura.Patrulha ? 0 : 1)
-                .ThenBy(c => c.Viatura.Id, StringComparer.Ordinal)
-                .ToList();
+                .ThenBy(c => c.Viatura.Id, StringComparer.Ordinal)];
         }
 
         private static TipoViatura LerTipo(string? tipo)
@@ -165,7 +160,7 @@ namespace CorredorVerde.Application.Service
                 if (string.Equals(nome, tipo, StringComparison.OrdinalIgnoreCase))
                     return Enum.Parse<TipoViatura>(nome);
             }
-            throw new ValidacaoException($"Tipo de viatura {tipo} inválido: use Ambulancia ou Bombeiros.");
+            throw new ValidacaoException($"Tipo de viatura {tipo} inválido: use {TextoDoLog.ListarComOu(Enum.GetNames<TipoViatura>())}.");
         }
 
         private string MensagemSemViaturaLivre(TipoViatura tipo)
@@ -175,7 +170,7 @@ namespace CorredorVerde.Application.Service
                 return $"Não há viatura do tipo {tipo} na configuração.";
             if (nomes.Count == 1)
                 return $"{nomes[0]} está ocupada. Espere ela terminar.";
-            return $"{string.Join(" e ", nomes)} estão ocupadas. Espere uma delas terminar.";
+            return $"{TextoDoLog.ListarComE(nomes)} estão ocupadas. Espere uma delas terminar.";
         }
 
         private static string Quarteiroes(int n) =>

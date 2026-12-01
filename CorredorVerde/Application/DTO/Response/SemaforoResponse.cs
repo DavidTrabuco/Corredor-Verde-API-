@@ -9,7 +9,7 @@ namespace CorredorVerde.Application.DTO.Response
         public Luz Ns { get; set; }
         public Luz Lo { get; set; }
         public bool Falha { get; set; }
-        public List<ReservaResponse> Reservas { get; set; } = new();
+        public List<ReservaResponse> Reservas { get; set; } = [];
 
         // Viatura com a prioridade no cruzamento (RN12); null quando não há reserva
         public string? Vencedor { get; set; }
@@ -21,7 +21,7 @@ namespace CorredorVerde.Application.DTO.Response
             Ns = ns,
             Lo = lo,
             Falha = cruzamento.Semaforo.EmFalha,
-            Reservas = cruzamento.Reservas.Select(ReservaResponse.De).ToList(),
+            Reservas = [.. cruzamento.Reservas.Select(ReservaResponse.De)],
             Vencedor = vencedor
         };
     }

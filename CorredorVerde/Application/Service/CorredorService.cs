@@ -7,20 +7,12 @@ namespace CorredorVerde.Application.Service
 {
     // RN06: abre o corredor verde em todos os cruzamentos do trecho.
     // RN08: tira as reservas da viatura. RN12: avisa no log quando dois corredores disputam um cruzamento.
-    public class CorredorService : ICorredorService
+    public class CorredorService(Cidade cidade, IMalhaService malha, ISemaforoService semaforo, ILogEventosService log) : ICorredorService
     {
-        private readonly Cidade _cidade;
-        private readonly IMalhaService _malha;
-        private readonly ISemaforoService _semaforo;
-        private readonly ILogEventosService _log;
-
-        public CorredorService(Cidade cidade, IMalhaService malha, ISemaforoService semaforo, ILogEventosService log)
-        {
-            _cidade = cidade;
-            _malha = malha;
-            _semaforo = semaforo;
-            _log = log;
-        }
+        private readonly Cidade _cidade = cidade;
+        private readonly IMalhaService _malha = malha;
+        private readonly ISemaforoService _semaforo = semaforo;
+        private readonly ILogEventosService _log = log;
 
         // Calcula o menor caminho até o destino do trecho e reserva cada cruzamento no eixo em que a viatura chega.
         // Não chama o atendimento direto: devolve JaNoDestino e o ViaturaService decide (evita dependência circular).
@@ -66,7 +58,7 @@ namespace CorredorVerde.Application.Service
             if (caminho is not null)
             {
                 var emFalha = caminho.Where(id => id != destino && _cidade.Cruzamentos[id].Semaforo.EmFalha);
-                _log.Registrar(new[] { Tags.RN13, Tags.UC04 },
+                _log.Registrar([Tags.RN13, Tags.UC04],
                     $"Sem desvio de {origem} até {destino}: {viatura.Id} passa com cautela por {string.Join(", ", emFalha)} (semáforo em falha).",
                     TipoEvento.Alerta);
             }
@@ -77,14 +69,14 @@ namespace CorredorVerde.Application.Service
         private ResultadoTrecho RegistrarSemCaminho(Viatura viatura, string origem, string destino)
         {
             viatura.SemRota = true;
-            viatura.Rota = new List<PassoRota>();
+            viatura.Rota = [];
             viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
 
             // Avisa uma vez só por viatura, destino e trecho; o temporizador tenta de novo a cada 1 s
             var chave = ChavesJaLogado.SemRota(viatura.Id, destino, viatura.Trecho);
             if (_cidade.JaLogado.Add(chave))
             {
-                _log.Registrar(new[] { Tags.RN13, Tags.RNF03, Tags.UC04 },
+                _log.Registrar([Tags.RN13, Tags.RNF03, Tags.UC04],
                     $"Sem caminho de {origem} até {destino}: semáforos em falha bloqueiam a passagem. {viatura.Id} foi avisada e aguarda.",
                     TipoEvento.Alerta);
             }
@@ -109,9 +101,8 @@ namespace CorredorVerde.Application.Service
 
         private void RegistrarCorredorAberto(Viatura viatura, List<PassoRota> rota)
         {
-            _log.Contar(Tags.RN05);
             var plural = rota.Count > 1 ? "s" : "";
-            _log.Registrar(new[] { Tags.RN06, Tags.UC04 },
+            _log.Registrar([Tags.RN06, Tags.UC04],
                 $"Corredor verde aberto para {viatura.Id} (trecho {viatura.Trecho}, {rota.Count} cruzamento{plural}): {string.Join(" → ", rota.Select(r => r.Cruzamento))}.");
         }
 
@@ -125,33 +116,31 @@ namespace CorredorVerde.Application.Service
                 _semaforo.Atualizar(cruzamento);
             }
         }
+
         // RN12: com dois corredores em eixos diferentes, registra quem passa primeiro e o motivo
-        public void VerificarConflito(Cruzamento cruzamento)
+        private void VerificarConflito(Cruzamento cruzamento)
         {
-            lock (_cidade.Trava)
+            if (cruzamento.Reservas.Count < 2)
+                return;
+
+            var vencedor = _semaforo.Vencedor(cruzamento)!;
+            foreach (var reserva in cruzamento.Reservas)
             {
-                if (cruzamento.Reservas.Count < 2)
-                    return;
+                // Mesmo eixo não é conflito: as duas passam no mesmo verde
+                if (reserva.Eixo == vencedor.Eixo)
+                    continue;
 
-                var vencedor = _semaforo.Vencedor(cruzamento)!;
-                foreach (var reserva in cruzamento.Reservas)
-                {
-                    // Mesmo eixo não é conflito: as duas passam no mesmo verde
-                    if (reserva.Eixo == vencedor.Eixo)
-                        continue;
+                var chave = ChavesJaLogado.Conflito(cruzamento.Id, vencedor.OcorrenciaId, reserva.OcorrenciaId);
+                if (!_cidade.JaLogado.Add(chave))
+                    continue;
 
-                    var chave = ChavesJaLogado.Conflito(cruzamento.Id, vencedor.OcorrenciaId, reserva.OcorrenciaId);
-                    if (!_cidade.JaLogado.Add(chave))
-                        continue;
+                var motivo = vencedor.Criticidade < reserva.Criticidade
+                    ? $"criticidade {vencedor.Criticidade} vence {reserva.Criticidade}"
+                    : $"mesma criticidade ({vencedor.Criticidade}); {vencedor.OcorrenciaId} foi registrada primeiro";
 
-                    var motivo = vencedor.Criticidade < reserva.Criticidade
-                        ? $"criticidade {vencedor.Criticidade} vence {reserva.Criticidade}"
-                        : $"mesma criticidade ({vencedor.Criticidade}); {vencedor.OcorrenciaId} foi registrada primeiro";
-
-                    _log.Registrar(new[] { Tags.RN12, Tags.UC08 },
-                        $"Conflito em {cruzamento.Id}: {vencedor.ViaturaId} ({SemaforoService.NomeEixo(vencedor.Eixo)}) passa antes de {reserva.ViaturaId} ({SemaforoService.NomeEixo(reserva.Eixo)}), {motivo}.",
-                        TipoEvento.Alerta);
-                }
+                _log.Registrar([Tags.RN12, Tags.UC08],
+                    $"Conflito em {cruzamento.Id}: {vencedor.ViaturaId} ({TextoDoLog.NomeDoEixo(vencedor.Eixo)}) passa antes de {reserva.ViaturaId} ({TextoDoLog.NomeDoEixo(reserva.Eixo)}), {motivo}.",
+                    TipoEvento.Alerta);
             }
         }
 

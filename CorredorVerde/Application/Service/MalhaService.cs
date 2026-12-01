@@ -6,14 +6,9 @@ using CorredorVerde.Domain.Interfaces;
 namespace CorredorVerde.Application.Service
 {
     // RN05: menor caminho em quarteirões, sem passar por semáforo em falha
-    public class MalhaService : IMalhaService
+    public class MalhaService(Cidade cidade) : IMalhaService
     {
-        private readonly Cidade _cidade;
-
-        public MalhaService(Cidade cidade)
-        {
-            _cidade = cidade;
-        }
+        private readonly Cidade _cidade = cidade;
 
         public Cruzamento ObterCruzamento(string? id)
         {
@@ -25,22 +20,6 @@ namespace CorredorVerde.Application.Service
                 if (!_cidade.Cruzamentos.TryGetValue(id, out var cruzamento))
                     throw new ValidacaoException($"Cruzamento {id} não existe na malha.");
                 return cruzamento;
-            }
-        }
-
-        public string? Vizinho(string id, Direcao direcao)
-        {
-            lock (_cidade.Trava)
-            {
-                var c = ObterCruzamento(id);
-                var (dx, dy) = direcao.Deslocamento();
-                var coluna = c.Coluna + dx;
-                var linha = c.Linha + dy;
-
-                if (coluna < 0 || linha < 0 || coluna >= _cidade.Config.Colunas || linha >= _cidade.Config.Linhas)
-                    return null;
-
-                return _cidade.IdDe(coluna, linha);
             }
         }
 
@@ -68,7 +47,7 @@ namespace CorredorVerde.Application.Service
                 ObterCruzamento(destino);
 
                 if (origem == destino)
-                    return new List<string>();
+                    return [];
 
                 var anterior = new Dictionary<string, string?> { [origem] = null };
                 var fila = new Queue<string>();
@@ -135,39 +114,48 @@ namespace CorredorVerde.Application.Service
                 return rota;
             }
         }
+
+        // RN04: o hospital com o menor caminho até ele. Sem nenhum alcançável desviando das falhas, escolhe passando por elas (RN13).
         public Hospital? HospitalMaisProximo(string cruzamento)
         {
             lock (_cidade.Trava)
             {
-                Hospital? melhor = null;
-                var melhorDistancia = int.MaxValue;
-
-                foreach (var hospital in _cidade.Hospitais)
-                {
-                    var caminho = MenorCaminho(cruzamento, hospital.Cruzamento);
-                    if (caminho is not null && caminho.Count < melhorDistancia)
-                    {
-                        melhor = hospital;
-                        melhorDistancia = caminho.Count;
-                    }
-                }
-
-                // Nenhum hospital alcançável desviando das falhas: escolhe passando por elas (RN13)
-                if (melhor is null)
-                {
-                    foreach (var hospital in _cidade.Hospitais)
-                    {
-                        var caminho = MenorCaminho(cruzamento, hospital.Cruzamento, passarPelasFalhas: true);
-                        if (caminho is not null && caminho.Count < melhorDistancia)
-                        {
-                            melhor = hospital;
-                            melhorDistancia = caminho.Count;
-                        }
-                    }
-                }
-
-                return melhor;
+                return MaisProximo(cruzamento, passarPelasFalhas: false)
+                    ?? MaisProximo(cruzamento, passarPelasFalhas: true);
             }
+        }
+
+        // Em empate, fica o que vem primeiro na configuração
+        private Hospital? MaisProximo(string cruzamento, bool passarPelasFalhas)
+        {
+            Hospital? melhor = null;
+            var melhorDistancia = int.MaxValue;
+
+            foreach (var hospital in _cidade.Hospitais)
+            {
+                var caminho = MenorCaminho(cruzamento, hospital.Cruzamento, passarPelasFalhas);
+                if (caminho is not null && caminho.Count < melhorDistancia)
+                {
+                    melhor = hospital;
+                    melhorDistancia = caminho.Count;
+                }
+            }
+
+            return melhor;
+        }
+
+        // O cruzamento vizinho na direção pedida; null na borda da malha
+        private string? Vizinho(string id, Direcao direcao)
+        {
+            var c = ObterCruzamento(id);
+            var (dx, dy) = direcao.Deslocamento();
+            var coluna = c.Coluna + dx;
+            var linha = c.Linha + dy;
+
+            if (coluna < 0 || linha < 0 || coluna >= _cidade.Config.Colunas || linha >= _cidade.Config.Linhas)
+                return null;
+
+            return _cidade.IdDe(coluna, linha);
         }
     }
 }
