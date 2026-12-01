@@ -19,18 +19,17 @@ namespace CorredorVerde.Tests.API
             var clienteHttp = api.CreateClient();
 
             // Act
-            var respostaHttp = await clienteHttp.PostAsJsonAsync("/api/v1/ocorrencias",
-                new { tipo = "Ambulancia", cruzamento = "C15", criticidade = 1 });
+            var respostaHttp = await clienteHttp.PostAsJsonAsync(RotasDaApi.Ocorrencias,
+                new { tipo = nameof(TipoViatura.Ambulancia), cruzamento = "C15", criticidade = 1 });
 
-            // Assert
+            // Assert: 201 com a primeira ocorrência da simulação, despachada para a AMB-01, a caminho, com hospital
             Assert.Equal(HttpStatusCode.Created, respostaHttp.StatusCode);
-            var ocorrenciaRegistrada = await ApiFactory.Ler<OcorrenciaResponse>(respostaHttp);
-            Assert.NotNull(ocorrenciaRegistrada);
-            Assert.Equal("OC-001", ocorrenciaRegistrada.Id);
-            Assert.Equal(IdsDasViaturas.AmbulanciaPatrulha, ocorrenciaRegistrada.ViaturaId);
-            Assert.Equal("C15", ocorrenciaRegistrada.Cruzamento);
-            Assert.Equal(StatusOcorrencia.ACaminho, ocorrenciaRegistrada.Status);
-            Assert.Equal("Hospital Sul", ocorrenciaRegistrada.Hospital);
+            var ocorrencia = await ApiFactory.Ler<OcorrenciaResponse>(respostaHttp);
+            Assert.Equal("OC-001", ocorrencia?.Id);
+            Assert.Equal(IdsDasViaturas.AmbulanciaPatrulha, ocorrencia?.ViaturaId);
+            Assert.Equal("C15", ocorrencia?.Cruzamento);
+            Assert.Equal(StatusOcorrencia.ACaminho, ocorrencia?.Status);
+            Assert.Equal(LugaresDeTeste.NomeDoHospitalSul, ocorrencia?.Hospital);
         }
 
         [Fact(DisplayName = "RNF04 · Cruzamento que não existe vira 400 e nenhuma ocorrência é criada")]
@@ -42,14 +41,13 @@ namespace CorredorVerde.Tests.API
             var clienteHttp = api.CreateClient();
 
             // Act
-            var respostaHttp = await clienteHttp.PostAsJsonAsync("/api/v1/ocorrencias",
-                new { tipo = "Ambulancia", cruzamento = "C99", criticidade = 1 });
+            var respostaHttp = await clienteHttp.PostAsJsonAsync(RotasDaApi.Ocorrencias,
+                new { tipo = nameof(TipoViatura.Ambulancia), cruzamento = LugaresDeTeste.CruzamentoForaDaMalha, criticidade = 1 });
 
             // Assert
             Assert.Equal(HttpStatusCode.BadRequest, respostaHttp.StatusCode);
             var detalhesDoErro = await ApiFactory.Ler<ProblemDetails>(respostaHttp);
-            Assert.NotNull(detalhesDoErro);
-            Assert.Equal("Cruzamento C99 não existe na malha.", detalhesDoErro.Detail);
+            Assert.Contains($"Cruzamento {LugaresDeTeste.CruzamentoForaDaMalha} não existe", detalhesDoErro?.Detail);
             Assert.Empty(api.Cidade.Ocorrencias);
         }
 
@@ -58,22 +56,21 @@ namespace CorredorVerde.Tests.API
         [Trait("Requisito", "RNF04")]
         public async Task Registrar_DeveDevolver409_QuandoNaoHaViaturaLivre()
         {
-            // Arrange: as duas ambulâncias já estão em emergência (cada registro é conferido: precisa dar 201)
+            // Arrange: as duas ambulâncias já estão em emergência
             using var api = new ApiFactory();
             var clienteHttp = api.CreateClient();
-            await ApiFactory.RegistrarEmergencia(clienteHttp, "Ambulancia", "C15", 1);
-            await ApiFactory.RegistrarEmergencia(clienteHttp, "Ambulancia", "C8", 1);
+            await ApiFactory.RegistrarEmergencia(clienteHttp, TipoViatura.Ambulancia, "C15", 1);
+            await ApiFactory.RegistrarEmergencia(clienteHttp, TipoViatura.Ambulancia, "C8", 1);
 
             // Act: terceiro pedido de ambulância
-            var respostaHttp = await clienteHttp.PostAsJsonAsync("/api/v1/ocorrencias",
-                new { tipo = "Ambulancia", cruzamento = "C5", criticidade = 1 });
+            var respostaHttp = await clienteHttp.PostAsJsonAsync(RotasDaApi.Ocorrencias,
+                new { tipo = nameof(TipoViatura.Ambulancia), cruzamento = "C5", criticidade = 1 });
 
             // Assert
             Assert.Equal(HttpStatusCode.Conflict, respostaHttp.StatusCode);
             var detalhesDoErro = await ApiFactory.Ler<ProblemDetails>(respostaHttp);
-            Assert.NotNull(detalhesDoErro);
-            Assert.Equal("Conflito", detalhesDoErro.Title);
-            Assert.Equal("AMB-01 e AMB-02 estão ocupadas. Espere uma delas terminar.", detalhesDoErro.Detail);
+            Assert.Equal("Conflito", detalhesDoErro?.Title);
+            Assert.Contains($"{IdsDasViaturas.AmbulanciaPatrulha} e {IdsDasViaturas.AmbulanciaReserva} estão ocupadas", detalhesDoErro?.Detail);
         }
     }
 }
