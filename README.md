@@ -38,7 +38,7 @@ Todos começam com `/api/v1`. O formato completo está em `docs/referencias/cont
 | POST | `/ocorrencias` | Registra uma emergência e despacha a viatura livre mais perto (UC03) | 201 · 400 · 409 |
 | POST | `/viaturas/{id}/saida` | A viatura saiu de um cruzamento e entrou numa rua (UC01, UC07) | 204 · 400 · 404 · 409 |
 | POST | `/viaturas/{id}/chegada` | A viatura chegou a um cruzamento (UC01, UC06) | 204 · 400 · 404 |
-| GET | `/cruzamentos/{id}/pode-atravessar?eixo=NS&viaturaId=AMB-01` | Pode passar da faixa de parada? (RN07, RN13) | 200 · 400 |
+| GET | `/cruzamentos/{id}/pode-atravessar?eixo=NS&viaturaId=AMB-01` | Pode passar da faixa de parada? Em falha, diz também por quanto tempo parar (`cautelaSeg`) (RN07, RN13) | 200 · 400 |
 | POST | `/cruzamentos/{id}/falha` | Liga ou desliga a falha do semáforo (UC09) | 204 · 400 |
 | GET | `/log?desde={seq}` | Log de eventos (UC10, RN14) | 200 |
 | PUT · DELETE | `/log/{seq}` | Sempre recusado: o log não pode ser alterado (RNF05) | 405 |
@@ -71,19 +71,20 @@ O estado inteiro fica na classe `Cidade`, registrada como Singleton. Todo métod
 ## Services e regras
 
 Cada service só depende dos que vêm antes dele, para não haver ciclo:
-`LogEventos ← Malha ← Semaforo ← Corredor ← Viatura ← Ocorrencia`, `Falha → Corredor, Viatura` e `Temporizador → Semaforo, Viatura`.
+`LogEventos ← Malha ← Semaforo ← Corredor ← Viatura ← Ocorrencia`, com o `Retorno` (que usa só `Malha` e `LogEventos`) chamado pelo `Viatura`; `Falha → Viatura` e `Temporizador → Semaforo, Viatura`.
 
 | Service | Métodos públicos | Regras |
 |---|---|---|
-| `LogEventosService` | `Registrar`, `Contar`, `ObterContagem`, `Listar` | RN14, RNF05, UC10 |
-| `MalhaService` | `ObterCruzamento`, `Vizinho`, `DirecaoEntre`, `MenorCaminho`, `MontarRota`, `HospitalMaisProximo` | RN04, RN05, RNF07 |
+| `LogEventosService` | `Registrar`, `Listar` | RN14, RNF05, UC10 |
+| `MalhaService` | `ObterCruzamento`, `DirecaoEntre`, `MenorCaminho`, `MontarRota`, `MontarRotaDaViatura`, `HospitalMaisProximo` | RN04, RN05, RNF07 |
 | `SemaforoService` | `Luz`, `Vencedor`, `Atualizar`, `PodeAtravessar`, `Liberar` | RN01, RN02, RN03, RN07, RN08, RN12, RN13 |
-| `CorredorService` | `IniciarTrecho`, `VerificarConflito`, `LiberarTodas` | RN06, RN08, RN12, RN13, RNF03 |
-| `ViaturaService` | `Obter`, `Saida`, `Chegada`, `IniciarTrecho`, `ChegouAoDestino`, `FimDoAtendimento`, `TerminarServico`, `IniciarRetorno`, `ChegouNaBase`, `VoltarAPatrulha` | RN08, RN09, RN10, RN11, RN15, UC01, UC05, UC06, UC07 |
+| `CorredorService` | `IniciarTrecho`, `LiberarTodas` | RN06, RN08, RN12, RN13, RNF03 |
+| `ViaturaService` | `Saida`, `Chegada`, `IniciarTrecho`, `RefazerRota`, `ChegouAoDestino`, `FimDoAtendimento` | RN08, RN09, RN10, RN11, UC01, UC05, UC06, UC07 |
+| `RetornoService` | `TerminarServico`, `IniciarRetorno`, `Saida`, `Chegada` | RN13, RN15 |
 | `OcorrenciaService` | `Registrar` | RN04, RN11, RN15, RNF04, UC03 |
 | `FalhaService` | `Definir` | RN05, RN13, UC09 |
 | `TemporizadorService` | `Avancar` | UC02, UC05 |
-| `SimulacaoService` | `Malha`, `Estado`, `Semaforos`, `Viaturas`, `Ocorrencias`, `Controlar`, `Reiniciar` | RNF08, RNF12 |
+| `SimulacaoService` | `Malha`, `Estado`, `Semaforos`, `Viaturas`, `Ocorrencias`, `Controlar`, `Reiniciar` | RNF04, RNF08, RNF12 |
 
 ## Testes
 
@@ -93,16 +94,17 @@ dotnet test --filter "Requisito=RN12"      # só os testes de uma regra
 dotnet test --collect:"XPlat Code Coverage" --settings coverlet.runsettings   # cobertura das regras de negócio (RNF11)
 ```
 
-Os testes conferem só o que os requisitos pedem: cada regra (RN), cada caso de uso (UC) e os RNF que têm verificação automática (RNF01, 03, 04, 05, 06, 07 e 12). Formato de JSON, CORS e o relógio em segundo plano não têm teste próprio.
+Os testes conferem só o que os requisitos pedem: cada regra (RN), cada caso de uso (UC) e os RNF que têm verificação automática (RNF01, 02, 03, 04, 05, 06, 07, 12 e a parte da API do RNF08). Formato de JSON, CORS e o relógio em segundo plano não têm teste próprio.
 
-Cada teste tem um `DisplayName` com o ID da regra e uma frase em português, e um `[Trait("Requisito", "...")]` para cada requisito coberto. O formato está descrito no documento de progresso do grupo.
+Cada teste tem um `DisplayName` com o ID da regra e uma frase em português, e um `[Trait("Requisito", "...")]` para cada requisito coberto. O formato está descrito no documento de progresso do grupo. Os valores com papel no teste têm nome em `CorredorVerde.Tests/TestSupport`: `IdsDasViaturas`, `LugaresDeTeste` (bases e hospitais), `TemposDeTeste` e `RotasDaApi`. Para o log, `ConferirNoLog(tag, trechos)` confere a regra e os trechos que importam, sem fixar a frase inteira.
 
 Para testar os services novos, ligue-os no `CidadeFactory` na mesma ordem do `Program.cs`:
 ```csharp
-Viatura = new ViaturaService(Cidade, Malha, Semaforo, Corredor, Log);
-Ocorrencia = new OcorrenciaService(Cidade, Malha, Viatura, Log);
-Falha = new FalhaService(Cidade, Malha, Semaforo, Corredor, Viatura, Log);
-Temporizador = new TemporizadorService(Cidade, Semaforo, Viatura);
+var retorno = new RetornoService(Cidade, Malha, Log);
+Frota = new ViaturaService(Cidade, Malha, Semaforo, Corredor, retorno, Log);
+Emergencias = new OcorrenciaService(Cidade, Malha, Frota, Log);
+Falhas = new FalhaService(Cidade, Malha, Semaforo, Frota, Log);
+Temporizador = new TemporizadorService(Cidade, Semaforo, Frota);
 ```
 Nos testes, o tempo anda com `Temporizador.Avancar(segundos)`, em passos de 0,1 s, sem esperar de verdade.
 
