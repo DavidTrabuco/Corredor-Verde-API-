@@ -35,38 +35,9 @@ namespace CorredorVerde.Application.Service
 
                 // Andando numa rua, o trecho começa no cruzamento para onde ela está indo
                 var origem = viatura.IndoPara ?? viatura.Cruzamento;
-                var caminho = _malha.MenorCaminho(origem, destino);
-
-                // RN13: sem desvio, a viatura é avisada e aguarda 1 s (bloco abaixo).
-                // Se na nova tentativa ainda não houver desvio, ela passa com cautela pelos cruzamentos em falha.
-                if (caminho is null && viatura.SemRota)
-                {
-                    caminho = _malha.MenorCaminho(origem, destino, passarPelasFalhas: true);
-                    if (caminho is not null)
-                    {
-                        var emFalha = caminho.Where(id => id != destino && _cidade.Cruzamentos[id].Semaforo.EmFalha);
-                        _log.Registrar(new[] { Tags.RN13, Tags.UC04 },
-                            $"Sem desvio de {origem} até {destino}: {viatura.Id} passa com cautela por {string.Join(", ", emFalha)} (semáforo em falha).",
-                            TipoEvento.Alerta);
-                    }
-                }
-
+                var caminho = BuscarCaminho(viatura, origem, destino);
                 if (caminho is null)
-                {
-                    viatura.SemRota = true;
-                    viatura.Rota = new List<PassoRota>();
-                    viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
-
-                    // Avisa uma vez só por viatura, destino e trecho; o temporizador tenta de novo a cada 1 s
-                    var chave = ChavesJaLogado.SemRota(viatura.Id, destino, viatura.Trecho);
-                    if (_cidade.JaLogado.Add(chave))
-                    {
-                        _log.Registrar(new[] { Tags.RN13, Tags.RNF03, Tags.UC04 },
-                            $"Sem caminho de {origem} até {destino}: semáforos em falha bloqueiam a passagem. {viatura.Id} foi avisada e aguarda.",
-                            TipoEvento.Alerta);
-                    }
-                    return ResultadoTrecho.SemCaminho;
-                }
+                    return RegistrarSemCaminho(viatura, origem, destino);
 
                 viatura.SemRota = false;
                 var rota = _malha.MontarRotaDaViatura(viatura, caminho);
@@ -75,35 +46,85 @@ namespace CorredorVerde.Application.Service
                 if (rota.Count == 0)
                     return ResultadoTrecho.JaNoDestino;
 
-                foreach (var passo in rota)
-                {
-                    _cidade.Cruzamentos[passo.Cruzamento].Reservas.Add(new ReservaCorredor
-                    {
-                        ViaturaId = viatura.Id,
-                        OcorrenciaId = ocorrencia.Id,
-                        Eixo = passo.Eixo,
-                        Criticidade = ocorrencia.Criticidade,
-                        Ordem = ocorrencia.Ordem
-                    });
-                }
-
-                _log.Contar(Tags.RN05);
-                var plural = rota.Count > 1 ? "s" : "";
-                _log.Registrar(new[] { Tags.RN06, Tags.UC04 },
-                    $"Corredor verde aberto para {viatura.Id} (trecho {viatura.Trecho}, {rota.Count} cruzamento{plural}): {string.Join(" → ", rota.Select(r => r.Cruzamento))}.");
-
-                // Só depois de reservar tudo: confere conflitos e já começa a puxar o verde (amarelo de 2 s antes)
-                foreach (var passo in rota)
-                {
-                    var cruzamento = _cidade.Cruzamentos[passo.Cruzamento];
-                    VerificarConflito(cruzamento);
-                    _semaforo.Atualizar(cruzamento);
-                }
+                ReservarCruzamentos(viatura, ocorrencia, rota);
+                RegistrarCorredorAberto(viatura, rota);
+                PuxarOVerde(rota);
 
                 return ResultadoTrecho.CorredorAberto;
             }
         }
 
+        // RN13: sem desvio, a viatura é avisada e aguarda 1 s (RegistrarSemCaminho).
+        // Se na nova tentativa ainda não houver desvio, ela passa com cautela pelos cruzamentos em falha.
+        private List<string>? BuscarCaminho(Viatura viatura, string origem, string destino)
+        {
+            var caminho = _malha.MenorCaminho(origem, destino);
+            if (caminho is not null || !viatura.SemRota)
+                return caminho;
+
+            caminho = _malha.MenorCaminho(origem, destino, passarPelasFalhas: true);
+            if (caminho is not null)
+            {
+                var emFalha = caminho.Where(id => id != destino && _cidade.Cruzamentos[id].Semaforo.EmFalha);
+                _log.Registrar(new[] { Tags.RN13, Tags.UC04 },
+                    $"Sem desvio de {origem} até {destino}: {viatura.Id} passa com cautela por {string.Join(", ", emFalha)} (semáforo em falha).",
+                    TipoEvento.Alerta);
+            }
+            return caminho;
+        }
+
+        // RN13: a viatura fica sem rota e tenta de novo em 1 s
+        private ResultadoTrecho RegistrarSemCaminho(Viatura viatura, string origem, string destino)
+        {
+            viatura.SemRota = true;
+            viatura.Rota = new List<PassoRota>();
+            viatura.ProximaTentativaSeg = _cidade.TempoSeg + Viatura.EsperaParaNovaTentativaSeg;
+
+            // Avisa uma vez só por viatura, destino e trecho; o temporizador tenta de novo a cada 1 s
+            var chave = ChavesJaLogado.SemRota(viatura.Id, destino, viatura.Trecho);
+            if (_cidade.JaLogado.Add(chave))
+            {
+                _log.Registrar(new[] { Tags.RN13, Tags.RNF03, Tags.UC04 },
+                    $"Sem caminho de {origem} até {destino}: semáforos em falha bloqueiam a passagem. {viatura.Id} foi avisada e aguarda.",
+                    TipoEvento.Alerta);
+            }
+            return ResultadoTrecho.SemCaminho;
+        }
+
+        // RN06: cada cruzamento da rota fica reservado, no eixo em que a viatura chega
+        private void ReservarCruzamentos(Viatura viatura, Ocorrencia ocorrencia, List<PassoRota> rota)
+        {
+            foreach (var passo in rota)
+            {
+                _cidade.Cruzamentos[passo.Cruzamento].Reservas.Add(new ReservaCorredor
+                {
+                    ViaturaId = viatura.Id,
+                    OcorrenciaId = ocorrencia.Id,
+                    Eixo = passo.Eixo,
+                    Criticidade = ocorrencia.Criticidade,
+                    Ordem = ocorrencia.Ordem
+                });
+            }
+        }
+
+        private void RegistrarCorredorAberto(Viatura viatura, List<PassoRota> rota)
+        {
+            _log.Contar(Tags.RN05);
+            var plural = rota.Count > 1 ? "s" : "";
+            _log.Registrar(new[] { Tags.RN06, Tags.UC04 },
+                $"Corredor verde aberto para {viatura.Id} (trecho {viatura.Trecho}, {rota.Count} cruzamento{plural}): {string.Join(" → ", rota.Select(r => r.Cruzamento))}.");
+        }
+
+        // Só depois de reservar tudo: confere conflitos e já começa a puxar o verde (amarelo de 2 s antes)
+        private void PuxarOVerde(List<PassoRota> rota)
+        {
+            foreach (var passo in rota)
+            {
+                var cruzamento = _cidade.Cruzamentos[passo.Cruzamento];
+                VerificarConflito(cruzamento);
+                _semaforo.Atualizar(cruzamento);
+            }
+        }
         // RN12: com dois corredores em eixos diferentes, registra quem passa primeiro e o motivo
         public void VerificarConflito(Cruzamento cruzamento)
         {
