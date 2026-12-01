@@ -6,14 +6,9 @@ namespace CorredorVerde.API.Controllers
 {
     [ApiController]
     [Route("api/v1/simulacao")]
-    public class SimulacaoController : ControllerBase
+    public class SimulacaoController(ISimulacaoService simulacao) : ControllerBase
     {
-        private readonly ISimulacaoService _simulacao;
-
-        public SimulacaoController(ISimulacaoService simulacao)
-        {
-            _simulacao = simulacao;
-        }
+        private readonly ISimulacaoService _simulacao = simulacao;
 
         // Botões Pausar e Velocidade (1×, 2×, 4×)
         [HttpPost("controle")]

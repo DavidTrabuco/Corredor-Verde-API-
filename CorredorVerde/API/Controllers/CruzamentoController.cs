@@ -9,16 +9,10 @@ namespace CorredorVerde.API.Controllers
 {
     [ApiController]
     [Route("api/v1/cruzamentos")]
-    public class CruzamentoController : ControllerBase
+    public class CruzamentoController(ISemaforoService semaforoService, IFalhaService falhaService) : ControllerBase
     {
-        private readonly ISemaforoService _semaforoService;
-        private readonly IFalhaService _falhaService;
-
-        public CruzamentoController(ISemaforoService semaforoService, IFalhaService falhaService)
-        {
-            _semaforoService = semaforoService;
-            _falhaService = falhaService;
-        }
+        private readonly ISemaforoService _semaforoService = semaforoService;
+        private readonly IFalhaService _falhaService = falhaService;
 
         // RN07, RN13: a maquete pergunta na faixa de parada se a viatura pode atravessar
         [HttpGet("{id}/pode-atravessar")]

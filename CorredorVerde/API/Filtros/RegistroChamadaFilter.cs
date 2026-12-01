@@ -1,7 +1,10 @@
+using CorredorVerde.API.Controllers;
 using CorredorVerde.Domain;
 using System.Text.Json;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Domain.Interfaces;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 
@@ -9,14 +12,9 @@ namespace CorredorVerde.API.Filtros
 {
     // Toda chamada POST que deu certo vai para o log de eventos como tipo "Api"
     // (a maquete mostra essas linhas só quando o usuário liga "mostrar chamadas da API").
-    public class RegistroChamadaFilter : IAsyncActionFilter
+    public class RegistroChamadaFilter(ILogEventosService log) : IAsyncActionFilter
     {
-        private readonly ILogEventosService _log;
-
-        public RegistroChamadaFilter(ILogEventosService log)
-        {
-            _log = log;
-        }
+        private readonly ILogEventosService _log = log;
 
         public async Task OnActionExecutionAsync(ActionExecutingContext contexto, ActionExecutionDelegate proximo)
         {
@@ -32,18 +30,20 @@ namespace CorredorVerde.API.Filtros
             var json = corpo is null ? "" : " " + JsonSerializer.Serialize(corpo, corpo.GetType(), JsonSerializerOptions.Web);
             var caminho = request.Path.Value ?? string.Empty;
 
-            _log.Registrar(TagsDe(caminho), $"POST {caminho}{json} → {status}", TipoEvento.Api);
+            _log.Registrar(TagsDe(contexto.ActionDescriptor), $"POST {caminho}{json} → {status}", TipoEvento.Api);
         }
 
-        private static string[] TagsDe(string caminho)
+        // O caso de uso sai do controller que atendeu (e não do texto da URL, que pode mudar sem o compilador avisar)
+        private static string[] TagsDe(ActionDescriptor acao)
         {
-            if (caminho.EndsWith("/saida") || caminho.EndsWith("/chegada"))
-                return new[] { Tags.API, Tags.UC01 };
-            if (caminho.Contains("/ocorrencias"))
-                return new[] { Tags.API, Tags.UC03 };
-            if (caminho.EndsWith("/falha"))
-                return new[] { Tags.API, Tags.UC09 };
-            return new[] { Tags.API };
+            var controller = (acao as ControllerActionDescriptor)?.ControllerTypeInfo.AsType();
+            if (controller == typeof(ViaturaController))
+                return [Tags.API, Tags.UC01];
+            if (controller == typeof(OcorrenciaController))
+                return [Tags.API, Tags.UC03];
+            if (controller == typeof(CruzamentoController))
+                return [Tags.API, Tags.UC09];
+            return [Tags.API];
         }
     }
 }

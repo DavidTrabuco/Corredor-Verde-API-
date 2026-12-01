@@ -19,18 +19,18 @@ namespace CorredorVerde.API.Extensao
 
                 foreach (var erro in entrada.Errors)
                 {
-                    // Mensagens nossas (ErrorMessage dos DTOs) vão como estão; as do framework vêm em inglês e são trocadas
-                    var nossa = erro.Exception is null
-                        && !string.IsNullOrWhiteSpace(erro.ErrorMessage)
-                        && !erro.ErrorMessage.StartsWith("The ", StringComparison.Ordinal)
-                        && !erro.ErrorMessage.StartsWith("A non-empty", StringComparison.Ordinal);
+                    // Com texto, a mensagem já está em português: vem dos DTOs ou do MensagensEmPortugues.
+                    // Sem texto, é exceção do leitor de JSON (o Program.cs não deixa o texto dela passar) e vira uma mensagem nossa.
+                    if (!string.IsNullOrWhiteSpace(erro.ErrorMessage))
+                    {
+                        mensagens.Add(erro.ErrorMessage);
+                        continue;
+                    }
 
                     var nomeCampo = campo.TrimStart('$', '.');
-                    mensagens.Add(nossa
-                        ? erro.ErrorMessage
-                        : string.IsNullOrEmpty(nomeCampo) || nomeCampo == "request"
-                            ? "Corpo da requisição ausente ou inválido."
-                            : $"Valor inválido em \"{nomeCampo}\".");
+                    mensagens.Add(string.IsNullOrEmpty(nomeCampo)
+                        ? "Corpo da requisição ausente ou inválido."
+                        : $"Valor inválido em \"{nomeCampo}\".");
                 }
             }
 
@@ -38,7 +38,7 @@ namespace CorredorVerde.API.Extensao
             var http = contexto.HttpContext;
 
             var log = http.RequestServices.GetRequiredService<ILogEventosService>();
-            log.Registrar(new[] { Tags.API, Tags.RNF04 }, $"{http.Request.Method} {http.Request.Path} → 400: {detalhe}", TipoEvento.Erro);
+            log.Registrar([Tags.API, Tags.RNF04], $"{http.Request.Method} {http.Request.Path} → 400: {detalhe}", TipoEvento.Erro);
 
             var problema = new ProblemDetails
             {

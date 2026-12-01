@@ -5,14 +5,9 @@ namespace CorredorVerde.API.Controllers
 {
     [ApiController]
     [Route("api/v1/malha")]
-    public class MalhaController : ControllerBase
+    public class MalhaController(ISimulacaoService simulacao) : ControllerBase
     {
-        private readonly ISimulacaoService _simulacao;
-
-        public MalhaController(ISimulacaoService simulacao)
-        {
-            _simulacao = simulacao;
-        }
+        private readonly ISimulacaoService _simulacao = simulacao;
 
         // Cruzamentos, hospitais e bases. A maquete chama uma vez, ao abrir.
         [HttpGet]

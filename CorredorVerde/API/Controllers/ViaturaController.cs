@@ -7,16 +7,10 @@ namespace CorredorVerde.API.Controllers
 {
     [ApiController]
     [Route("api/v1/viaturas")]
-    public class ViaturaController : ControllerBase
+    public class ViaturaController(IViaturaService viaturaService, ISimulacaoService simulacao) : ControllerBase
     {
-        private readonly IViaturaService _viaturaService;
-        private readonly ISimulacaoService _simulacao;
-
-        public ViaturaController(IViaturaService viaturaService, ISimulacaoService simulacao)
-        {
-            _viaturaService = viaturaService;
-            _simulacao = simulacao;
-        }
+        private readonly IViaturaService _viaturaService = viaturaService;
+        private readonly ISimulacaoService _simulacao = simulacao;
 
         [HttpGet]
         public IActionResult Listar()

@@ -8,16 +8,10 @@ namespace CorredorVerde.API.Controllers
 {
     [ApiController]
     [Route("api/v1/ocorrencias")]
-    public class OcorrenciaController : ControllerBase
+    public class OcorrenciaController(IOcorrenciaService ocorrenciaService, ISimulacaoService simulacao) : ControllerBase
     {
-        private readonly IOcorrenciaService _ocorrenciaService;
-        private readonly ISimulacaoService _simulacao;
-
-        public OcorrenciaController(IOcorrenciaService ocorrenciaService, ISimulacaoService simulacao)
-        {
-            _ocorrenciaService = ocorrenciaService;
-            _simulacao = simulacao;
-        }
+        private readonly IOcorrenciaService _ocorrenciaService = ocorrenciaService;
+        private readonly ISimulacaoService _simulacao = simulacao;
 
         [HttpGet]
         public IActionResult Listar()

@@ -9,7 +9,7 @@ namespace CorredorVerde.API.Extensao
         // Libera a maquete (Vite em http://localhost:5173) a chamar a API. As origens ficam em Cors:Origens no appsettings.
         public static IServiceCollection AddCorsMaquete(this IServiceCollection services, IConfiguration configuracao)
         {
-            var origens = configuracao.GetSection(CorsOptions.Secao).Get<CorsOptions>()?.Origens ?? Array.Empty<string>();
+            var origens = configuracao.GetSection(CorsOptions.Secao).Get<CorsOptions>()?.Origens ?? [];
 
             services.AddCors(opcoes =>
             {

@@ -27,8 +27,15 @@ builder.Services.AddControllers(o =>
     {
         o.Filters.Add<RegistroChamadaFilter>();
         o.MensagensEmPortugues();
+        // Sem o [Required] implícito ("The request field is required."): o que é obrigatório está marcado nos DTOs, com mensagem em português
+        o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
     })
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // JSON quebrado chega como exceção, e não como o texto em inglês do leitor de JSON (RNF04)
+        o.AllowInputFormatterExceptionMessages = false;
+    })
     // Erros de validação do [ApiController] também saem como ProblemDetails em português (RNF04)
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ValidacaoExtensao.RespostaDeErro);
 builder.Services.AddEndpointsApiExplorer();
@@ -45,6 +52,7 @@ builder.Services.AddSingleton<ILogEventosService, LogEventosService>();
 builder.Services.AddSingleton<IMalhaService, MalhaService>();
 builder.Services.AddSingleton<ISemaforoService, SemaforoService>();
 builder.Services.AddSingleton<ICorredorService, CorredorService>();
+builder.Services.AddSingleton<IRetornoService, RetornoService>();
 builder.Services.AddSingleton<IViaturaService, ViaturaService>();
 builder.Services.AddSingleton<IOcorrenciaService, OcorrenciaService>();
 builder.Services.AddSingleton<IFalhaService, FalhaService>();
@@ -75,6 +83,3 @@ app.UseCors(CorsExtensao.Politica);
 app.MapControllers();
 
 app.Run();
-
-// Necessário para o WebApplicationFactory dos testes de integração
-public partial class Program { }

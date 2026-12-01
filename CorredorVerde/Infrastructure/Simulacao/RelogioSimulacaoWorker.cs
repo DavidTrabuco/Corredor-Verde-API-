@@ -7,23 +7,14 @@ namespace CorredorVerde.Infrastructure.Simulacao
 {
     // Relógio da simulação: a cada TickMs (100 ms) avança o tempo simulado em "tick × velocidade".
     // Usa o TimeProvider injetado; nos testes de integração este worker é removido para o tempo não andar sozinho.
-    public class RelogioSimulacaoWorker : BackgroundService
+    public class RelogioSimulacaoWorker(Cidade cidade, ITemporizadorService temporizador, TimeProvider tempo,
+        IOptions<SimulacaoOptions> opcoes, ILogger<RelogioSimulacaoWorker> logger) : BackgroundService
     {
-        private readonly Cidade _cidade;
-        private readonly ITemporizadorService _temporizador;
-        private readonly TimeProvider _tempo;
-        private readonly SimulacaoOptions _opcoes;
-        private readonly ILogger<RelogioSimulacaoWorker> _logger;
-
-        public RelogioSimulacaoWorker(Cidade cidade, ITemporizadorService temporizador, TimeProvider tempo,
-            IOptions<SimulacaoOptions> opcoes, ILogger<RelogioSimulacaoWorker> logger)
-        {
-            _cidade = cidade;
-            _temporizador = temporizador;
-            _tempo = tempo;
-            _opcoes = opcoes.Value;
-            _logger = logger;
-        }
+        private readonly Cidade _cidade = cidade;
+        private readonly ITemporizadorService _temporizador = temporizador;
+        private readonly TimeProvider _tempo = tempo;
+        private readonly SimulacaoOptions _opcoes = opcoes.Value;
+        private readonly ILogger<RelogioSimulacaoWorker> _logger = logger;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
