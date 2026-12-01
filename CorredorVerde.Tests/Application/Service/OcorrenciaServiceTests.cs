@@ -78,21 +78,25 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.True(cenario.LogTem("OC-001 registrada em C15 (criticidade 1) para AMB-01. Trechos: C11 → C15 → Hospital Sul."));
         }
 
-        [Fact(DisplayName = "RN11 · Os bombeiros vão só até o local, sem hospital")]
+        // A RN11 não depende da gravidade: nenhuma das três criticidades dá hospital aos bombeiros
+        [Theory(DisplayName = "RN11 · Os bombeiros vão só até o local, sem hospital, em qualquer criticidade")]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
         [Trait("Requisito", "RN11")]
         [Trait("Requisito", "UC03")]
-        public void Registrar_NaoDeveDefinirHospital_QuandoSaoBombeiros()
+        public void Registrar_NaoDeveDefinirHospital_QuandoSaoBombeiros(int criticidade)
         {
             // Arrange
             var cenario = CidadeFactory.Criar();
 
             // Act
-            var ocorrencia = cenario.Emergencias.Registrar("Bombeiros", "C15", 2);
+            var ocorrencia = cenario.Emergencias.Registrar("Bombeiros", "C15", criticidade);
 
             // Assert
             Assert.Equal(IdsDasViaturas.BombeirosPatrulha, ocorrencia.ViaturaId);
             Assert.Null(ocorrencia.Hospital);
-            Assert.True(cenario.LogTem("OC-001 registrada em C15 (criticidade 2) para BOM-01. Bombeiros vão só até o local."));
+            Assert.True(cenario.LogTem($"OC-001 registrada em C15 (criticidade {criticidade}) para BOM-01. Bombeiros vão só até o local."));
         }
 
         [Fact(DisplayName = "UC03 · Sem viatura livre do tipo pedido, a emergência é recusada")]
