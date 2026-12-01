@@ -32,9 +32,10 @@ namespace CorredorVerde.Tests.TestSupport
             Malha = new MalhaService(Cidade);
             Semaforo = new SemaforoService(Cidade, Malha, Log);
             Corredor = new CorredorService(Cidade, Malha, Semaforo, Log);
-            Frota = new ViaturaService(Cidade, Malha, Semaforo, Corredor, Log);
+            var retorno = new RetornoService(Cidade, Malha, Log);
+            Frota = new ViaturaService(Cidade, Malha, Semaforo, Corredor, retorno, Log);
             Emergencias = new OcorrenciaService(Cidade, Malha, Frota, Log);
-            Falhas = new FalhaService(Cidade, Malha, Semaforo, Corredor, Frota, Log);
+            Falhas = new FalhaService(Cidade, Malha, Semaforo, Frota, Log);
             Temporizador = new TemporizadorService(Cidade, Semaforo, Frota);
             Simulacao = new SimulacaoService(Cidade, Semaforo, Log, Options.Create(opcoes));
         }
@@ -69,7 +70,7 @@ namespace CorredorVerde.Tests.TestSupport
 
         public Luz LuzDe(string cruzamento, Eixo eixo) => Semaforo.Luz(cruzamento, eixo);
 
-        public List<string> IdsDosCruzamentos() => Cidade.Cruzamentos.Keys.ToList();
+        public List<string> IdsDosCruzamentos() => [.. Cidade.Cruzamentos.Keys];
 
         // ---------- montar o cenário ----------
 
@@ -101,7 +102,7 @@ namespace CorredorVerde.Tests.TestSupport
             });
         }
 
-        // Faz o papel do OcorrenciaService: cria a ocorrência e põe a viatura em emergência
+        // Faz o papel do OcorrenciaService: cria a ocorrência e põe a viatura em emergência, no trecho até o local
         public Viatura ColocarEmEmergencia(string viaturaId, string de, string ate, int criticidade)
         {
             var viatura = PegarViatura(viaturaId);
@@ -123,53 +124,57 @@ namespace CorredorVerde.Tests.TestSupport
             viatura.IndoPara = null;
             viatura.Modo = ModoViatura.Emergencia;
             viatura.Ocorrencia = ocorrencia;
-            viatura.Trecho = 1;
+            viatura.Trecho = Viatura.TrechoAteOLocal;
             viatura.Destino = ate;
             return viatura;
         }
 
+        // A ambulância já atendeu no local e está no trecho 2, em "de", a caminho do hospital
+        public Viatura ColocarIndoAoHospital(string viaturaId, string de, string local, string hospital)
+        {
+            var viatura = ColocarEmEmergencia(viaturaId, de, local, criticidade: 1);
+            viatura.OcorrenciaAtual().Hospital = Cidade.Hospitais.Single(h => h.Cruzamento == hospital);
+            viatura.Trecho = Viatura.TrechoAteOHospital;
+            viatura.Destino = hospital;
+            return viatura;
+        }
+
+        // O BOM-02 (bombeiros de reserva) encerra um atendimento em "local" e começa a voltar para o Quartel.
+        // Bombeiros encerram no próprio local (RN11), então a volta à base começa ali mesmo.
+        public Viatura ColocarReservaVoltandoParaABase(string local)
+        {
+            var reserva = ColocarEmEmergencia(IdsDasViaturas.BombeirosReserva, de: local, ate: local, criticidade: 2);
+            Frota.FimDoAtendimento(reserva);
+            return reserva;
+        }
+
         // ---------- conferir o resultado ----------
 
-        // Ex.: "C12 → C13 → C14"
-        public string RotaComoTexto(Viatura viatura) =>
-            string.Join(" → ", viatura.Rota.Select(passo => passo.Cruzamento));
-
-        // Ex.: "C12 → C13", ou "sem caminho"
-        public string CaminhoComoTexto(string origem, string destino)
-        {
-            var caminho = Malha.MenorCaminho(origem, destino);
-            return caminho is null ? "sem caminho" : string.Join(" → ", caminho);
-        }
-
-        // Ex.: "AMB-01 (LO), BOM-01 (NS)", ou "nenhuma"
-        public string ReservasComoTexto(string cruzamento)
-        {
-            var reservas = PegarCruzamento(cruzamento).Reservas;
-            if (reservas.Count == 0)
-                return "nenhuma";
-            return string.Join(", ", reservas.Select(r => $"{r.ViaturaId} ({r.Eixo})"));
-        }
+        // Quem reservou o cruzamento e em qual eixo
+        public List<(string ViaturaId, Eixo Eixo)> ReservasDe(string cruzamento) =>
+            [.. PegarCruzamento(cruzamento).Reservas.Select(reserva => (reserva.ViaturaId, reserva.Eixo))];
 
         public bool NenhumCruzamentoReservado() =>
             Cidade.Cruzamentos.Values.All(c => c.Reservas.Count == 0);
 
-        public bool LogTem(string mensagem) =>
-            Cidade.Log.Any(evento => evento.Mensagem == mensagem);
+        // Confere que algum evento do log cita a regra (tag) e traz todos os trechos.
+        // Compara só o que carrega a regra, não a frase inteira: mudar a redação não quebra o teste.
+        // Se não achar, a falha mostra o log inteiro, para ver o que saiu de fato.
+        public void ConferirNoLog(string tag, params string[] trechos)
+        {
+            if (Cidade.Log.Any(evento => evento.Tags.Contains(tag) && trechos.All(trecho => evento.Mensagem.Contains(trecho))))
+                return;
+
+            var log = string.Join(Environment.NewLine, Cidade.Log.Select(e => $"  [{string.Join(", ", e.Tags)}] {e.Mensagem}"));
+            Assert.Fail($"Nenhum evento {tag} com \"{string.Join("\" e \"", trechos)}\". Log:{Environment.NewLine}{log}");
+        }
 
         public int QuantosLogsCom(string tag) =>
             Cidade.Log.Count(evento => evento.Tags.Contains(tag));
 
         // Quantos cruzamentos estão, agora, com verde nas duas direções (o certo é sempre 0)
-        public int ContarCruzamentosComDoisVerdes()
-        {
-            var total = 0;
-            foreach (var id in IdsDosCruzamentos())
-            {
-                if (LuzDe(id, Eixo.NS) == Luz.Verde && LuzDe(id, Eixo.LO) == Luz.Verde)
-                    total++;
-            }
-            return total;
-        }
+        public int ContarCruzamentosComDoisVerdes() =>
+            IdsDosCruzamentos().Count(id => LuzDe(id, Eixo.NS) == Luz.Verde && LuzDe(id, Eixo.LO) == Luz.Verde);
 
         // Quarteirões andando pela grade: diferença de colunas + diferença de linhas
         public int QuarteiroesEntre(string a, string b)
@@ -184,20 +189,20 @@ namespace CorredorVerde.Tests.TestSupport
         {
             Colunas = 5,
             Linhas = 4,
-            VerdeSeg = 8,
-            AmareloSeg = 2,
-            AtendimentoSeg = 4,
-            CautelaSeg = 1,
+            VerdeSeg = TemposDeTeste.VerdeSeg,
+            AmareloSeg = TemposDeTeste.AmareloSeg,
+            AtendimentoSeg = TemposDeTeste.AtendimentoSeg,
+            CautelaSeg = TemposDeTeste.CautelaSeg,
             TickMs = 100,
             Hospitais =
             {
-                new HospitalOptions { Id = "H1", Nome = "Hospital Norte", Cruzamento = "C3" },
-                new HospitalOptions { Id = "H2", Nome = "Hospital Sul", Cruzamento = "C18" }
+                new HospitalOptions { Id = "H1", Nome = LugaresDeTeste.NomeDoHospitalNorte, Cruzamento = LugaresDeTeste.HospitalNorte },
+                new HospitalOptions { Id = "H2", Nome = LugaresDeTeste.NomeDoHospitalSul, Cruzamento = LugaresDeTeste.HospitalSul }
             },
             Bases =
             {
-                new BaseOptions { Nome = "Base do SAMU", Cruzamento = "C11", Tipo = TipoViatura.Ambulancia },
-                new BaseOptions { Nome = "Quartel dos Bombeiros", Cruzamento = "C20", Tipo = TipoViatura.Bombeiros }
+                new BaseOptions { Nome = LugaresDeTeste.NomeDaBaseDoSamu, Cruzamento = LugaresDeTeste.BaseDoSamu, Tipo = TipoViatura.Ambulancia },
+                new BaseOptions { Nome = LugaresDeTeste.NomeDoQuartel, Cruzamento = LugaresDeTeste.QuartelDosBombeiros, Tipo = TipoViatura.Bombeiros }
             },
             Viaturas =
             {
