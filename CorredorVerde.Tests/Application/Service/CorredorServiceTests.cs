@@ -152,6 +152,114 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.True(cenario.LogTem("Sem desvio de C11 até C15: AMB-01 passa com cautela por C13 (semáforo em falha)."));
         }
 
+        [Fact(DisplayName = "RN13 · O aviso de cautela cita só os cruzamentos do meio da rota, não o destino")]
+        [Trait("Requisito", "RN13")]
+        [Trait("Requisito", "UC04")]
+        public void IniciarTrecho_NaoDeveCitarODestino_NoAvisoDeCautela()
+        {
+            // Arrange: a coluna do meio em falha e o próprio destino (C15) também em falha
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C3", "C8", "C13", "C18", "C15");
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
+
+            // Act: a primeira tentativa aguarda; a segunda passa com cautela
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert: o aviso fala de C13, e não de C15
+            Assert.True(cenario.LogTem("Sem desvio de C11 até C15: AMB-01 passa com cautela por C13 (semáforo em falha)."));
+        }
+
+        [Fact(DisplayName = "RN13 · O aviso de 'sem caminho' vai uma vez só ao log para o mesmo trecho")]
+        [Trait("Requisito", "RN13")]
+        [Trait("Requisito", "RNF03")]
+        public void IniciarTrecho_DeveAvisarUmaVezSo_QuandoOMesmoTrechoFicaSemCaminhoDeNovo()
+        {
+            // Arrange: os três vizinhos de C15 em falha
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C10", "C14", "C20");
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
+
+            // Act: sem caminho duas vezes seguidas, para o mesmo destino e o mesmo trecho
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            ambulancia.SemRota = false;
+            cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert: o aviso foi uma vez só
+            Assert.Equal(1, cenario.QuantosLogsCom("RNF03"));
+        }
+
+        [Fact(DisplayName = "RN13 · Quem fica sem caminho perde a rota que tinha, para não seguir um trajeto antigo")]
+        [Trait("Requisito", "RN13")]
+        public void IniciarTrecho_DeveLimparARota_QuandoFicaSemCaminho()
+        {
+            // Arrange: a ambulância já tem a rota até C15
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
+            cenario.Corredor.IniciarTrecho(ambulancia);
+            Assert.NotEmpty(ambulancia.Rota);
+
+            // Act: a coluna do meio entra em falha e o trecho é refeito
+            cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
+            var resultado = cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert
+            Assert.Equal(ResultadoTrecho.SemCaminho, resultado);
+            Assert.Empty(ambulancia.Rota);
+        }
+
+        [Fact(DisplayName = "RN12 · A reserva leva a criticidade e a ordem da ocorrência, que decidem o desempate")]
+        [Trait("Requisito", "RN12")]
+        [Trait("Requisito", "RN06")]
+        public void IniciarTrecho_DeveGuardarCriticidadeEOrdemDaOcorrencia_NaReserva()
+        {
+            // Arrange: a segunda ocorrência da cidade (ordem 2), com criticidade 3
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmEmergencia(IdsDasViaturas.BombeirosPatrulha, de: "C18", ate: "C3", criticidade: 1);
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 3);
+
+            // Act
+            cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert
+            var reserva = Assert.Single(cenario.PegarCruzamento("C12").Reservas);
+            Assert.Equal(3, reserva.Criticidade);
+            Assert.Equal(2, reserva.Ordem);
+        }
+
+        [Fact(DisplayName = "RN05 · Cada corredor aberto entra na contagem de quem recebeu prioridade")]
+        [Trait("Requisito", "RN05")]
+        [Trait("Requisito", "RN06")]
+        public void IniciarTrecho_DeveContarUmCorredorAberto()
+        {
+            // Arrange
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
+
+            // Act
+            cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert
+            Assert.Equal(1, cenario.Log.ObterContagem("RN05"));
+        }
+
+        [Fact(DisplayName = "RN06 · O aviso do corredor diz de qual trecho ele é (1: até o local; 2: até o hospital)")]
+        [Trait("Requisito", "RN06")]
+        [Trait("Requisito", "UC04")]
+        public void IniciarTrecho_DeveInformarOTrecho_NoAvisoDoCorredor()
+        {
+            // Arrange: a ambulância está no trecho 2
+            var cenario = CidadeFactory.Criar();
+            var ambulancia = cenario.ColocarEmEmergencia(IdsDasViaturas.AmbulanciaPatrulha, de: "C11", ate: "C15", criticidade: 1);
+            ambulancia.Trecho = 2;
+
+            // Act
+            cenario.Corredor.IniciarTrecho(ambulancia);
+
+            // Assert
+            Assert.True(cenario.LogTem("Corredor verde aberto para AMB-01 (trecho 2, 4 cruzamentos): C12 → C13 → C14 → C15."));
+        }
+
         [Fact(DisplayName = "RN06 · Se a ocorrência é onde a viatura já está, não há corredor para abrir")]
         [Trait("Requisito", "RN06")]
         public void IniciarTrecho_DeveDevolverJaNoDestino_SemReservarNada_QuandoViaturaEstaNoLocal()
