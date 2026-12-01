@@ -16,9 +16,9 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.SemaforoComeca("C1", Eixo.NS);
 
             // Act + Assert: 7,9 s ainda é verde; 8 s é amarelo
-            cenario.Temporizador.Avancar(7.9);
+            cenario.Temporizador.Avancar(TemposDeTeste.VerdeSeg - TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Verde, cenario.LuzDe("C1", Eixo.NS));
-            cenario.Temporizador.Avancar(0.2);
+            cenario.Temporizador.Avancar(2 * TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Amarelo, cenario.LuzDe("C1", Eixo.NS));
         }
 

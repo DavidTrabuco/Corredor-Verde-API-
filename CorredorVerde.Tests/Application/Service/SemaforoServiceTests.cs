@@ -17,9 +17,9 @@ namespace CorredorVerde.Tests.Application.Service
             var vezesComDoisVerdes = 0;
 
             // Act: 36.000 passos de 0,1 s = 1 hora
-            for (var i = 0; i < 36000; i++)
+            for (var i = 0; i < (int)(TemposDeTeste.UmaHoraSeg / TemposDeTeste.PassoSeg); i++)
             {
-                cenario.Avancar(0.1);
+                cenario.Avancar(TemposDeTeste.PassoSeg);
                 vezesComDoisVerdes += cenario.ContarCruzamentosComDoisVerdes();
             }
 
@@ -43,11 +43,11 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.Equal(Luz.Amarelo, cenario.LuzDe("C7", Eixo.NS));
 
             // Assert: com 1,9 s ainda é amarelo
-            cenario.Avancar(1.9);
+            cenario.Avancar(TemposDeTeste.AmareloSeg - TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Amarelo, cenario.LuzDe("C7", Eixo.NS));
 
             // Assert: com 2 s o Norte-Sul fecha e o Leste-Oeste abre
-            cenario.Avancar(0.1);
+            cenario.Avancar(TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Vermelho, cenario.LuzDe("C7", Eixo.NS));
             Assert.Equal(Luz.Verde, cenario.LuzDe("C7", Eixo.LO));
         }
@@ -62,20 +62,20 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.SemaforoComeca("C1", Eixo.NS);
 
             // Act + Assert: 7,9 s → Norte-Sul ainda verde
-            cenario.Avancar(7.9);
+            cenario.Avancar(TemposDeTeste.VerdeSeg - TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Verde, cenario.LuzDe("C1", Eixo.NS));
 
             // Act + Assert: 8 s → Norte-Sul amarelo
-            cenario.Avancar(0.1);
+            cenario.Avancar(TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Amarelo, cenario.LuzDe("C1", Eixo.NS));
 
             // Act + Assert: 10 s → a vez do Leste-Oeste
-            cenario.Avancar(2.0);
+            cenario.Avancar(TemposDeTeste.AmareloSeg);
             Assert.Equal(Luz.Vermelho, cenario.LuzDe("C1", Eixo.NS));
             Assert.Equal(Luz.Verde, cenario.LuzDe("C1", Eixo.LO));
 
             // Act + Assert: 18 s → Leste-Oeste amarelo
-            cenario.Avancar(8.0);
+            cenario.Avancar(TemposDeTeste.VerdeSeg);
             Assert.Equal(Luz.Amarelo, cenario.LuzDe("C1", Eixo.LO));
         }
 
@@ -171,11 +171,11 @@ namespace CorredorVerde.Tests.Application.Service
             cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 1, ordem: 1);
 
             // Act + Assert: depois dos 2 s de amarelo, o verde é do Leste-Oeste
-            cenario.Avancar(2.1);
+            cenario.Avancar(TemposDeTeste.AmareloSeg + TemposDeTeste.PassoSeg);
             Assert.Equal(Luz.Verde, cenario.LuzDe("C7", Eixo.LO));
 
             // Act + Assert: 30 s depois continua verde (no normal trocaria em 8 s)
-            cenario.Avancar(30.0);
+            cenario.Avancar(TemposDeTeste.EsperaLongaSeg);
             Assert.Equal(Luz.Verde, cenario.LuzDe("C7", Eixo.LO));
         }
 
@@ -187,11 +187,11 @@ namespace CorredorVerde.Tests.Application.Service
             var cenario = CidadeFactory.Criar();
             cenario.SemaforoComeca("C7", Eixo.NS);
             cenario.Reservar("C7", IdsDasViaturas.AmbulanciaPatrulha, Eixo.LO, criticidade: 1, ordem: 1);
-            cenario.Avancar(2.1);
+            cenario.Avancar(TemposDeTeste.AmareloSeg + TemposDeTeste.PassoSeg);
 
             // Act
             var liberou = cenario.Semaforo.Liberar(cenario.PegarCruzamento("C7"), IdsDasViaturas.AmbulanciaPatrulha);
-            cenario.Avancar(10.2);
+            cenario.Avancar(TemposDeTeste.CicloSeg + 2 * TemposDeTeste.PassoSeg);
 
             // Assert: sem reserva, depois de 10 s (8 verde + 2 amarelo) a vez volta ao Norte-Sul
             Assert.True(liberou);
