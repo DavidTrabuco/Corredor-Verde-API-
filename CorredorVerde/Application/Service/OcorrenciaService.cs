@@ -36,7 +36,7 @@ namespace CorredorVerde.Application.Service
             {
                 // RNF04: valida tudo antes de mexer na cidade
                 var tipoViatura = LerTipo(tipo);
-                var local = _malha.ObterCruzamento(cruzamento ?? string.Empty).Id;
+                var local = _malha.ObterCruzamento(cruzamento).Id;
                 if (criticidade is null || criticidade < CriticidadeMinima || criticidade > CriticidadeMaxima)
                     throw new ValidacaoException($"Criticidade {criticidade} inválida: use 1, 2 ou 3.");
                 var crit = criticidade.Value;
@@ -48,7 +48,7 @@ namespace CorredorVerde.Application.Service
                 // RN15: a primeira da lista é a escolhida; as outras aparecem no log para explicar a escolha
                 var escolhida = candidatas[0];
                 var v = escolhida.Viatura;
-                var outras = string.Join(", ", candidatas.Skip(1).Select(c => $"{c.Viatura.Id} a {Quarteiroes(c.Distancia)}"));
+                var outras = string.Join(", ", candidatas.Skip(1).Select(c => $"{c.Viatura.Id} {DistanciaDaOutra(c.Distancia)}"));
                 var origemDaViatura = v.Modo == ModoViatura.Reserva ? ", sai da reserva"
                     : v.Modo == ModoViatura.Retorno ? ", estava voltando à base"
                     : "";
@@ -155,6 +155,10 @@ namespace CorredorVerde.Application.Service
 
         private static string Quarteiroes(int n) =>
             n == SemCaminho ? "sem caminho" : $"{n} {(n == 1 ? "quarteirão" : "quarteirões")}";
+
+        // Texto que vem depois do id da viatura: "a 4 quarteirões" ou "sem caminho"
+        private static string DistanciaDaOutra(int n) =>
+            n == SemCaminho ? Quarteiroes(n) : $"a {Quarteiroes(n)}";
 
         private record Candidata(Viatura Viatura, int Distancia);
     }
