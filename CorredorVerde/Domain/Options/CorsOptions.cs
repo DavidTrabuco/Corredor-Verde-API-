@@ -7,6 +7,6 @@ namespace CorredorVerde.Domain.Options
         public const string Secao = "Cors";
 
         [Required, MinLength(1)]
-        public string[] Origens { get; set; } = Array.Empty<string>();
+        public string[] Origens { get; set; } = [];
     }
 }

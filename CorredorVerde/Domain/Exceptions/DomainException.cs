@@ -2,10 +2,7 @@ namespace CorredorVerde.Domain.Exceptions
 {
     // Base de toda exceção "esperada" do negócio.
     // A mensagem é segura para mostrar ao cliente (o handler global usa isso).
-    public abstract class DomainException : Exception
+    public abstract class DomainException(string mensagem) : Exception(mensagem)
     {
-        protected DomainException(string mensagem) : base(mensagem)
-        {
-        }
     }
 }

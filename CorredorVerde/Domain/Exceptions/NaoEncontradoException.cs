@@ -1,10 +1,7 @@
 namespace CorredorVerde.Domain.Exceptions
 {
     // 404 - recurso não existe
-    public class NaoEncontradoException : DomainException
+    public class NaoEncontradoException(string mensagem) : DomainException(mensagem)
     {
-        public NaoEncontradoException(string mensagem) : base(mensagem)
-        {
-        }
     }
 }
