@@ -77,7 +77,8 @@ namespace CorredorVerde.Application.Service
                 v.Trecho = Viatura.TrechoAteOLocal;
                 v.Destino = local;
 
-                if (v.Tipo == TipoViatura.Ambulancia)
+                // Ocorrência grave (criticidade 1 ou 2) mostra o hospital mais próximo, seja qual for a viatura
+                if (v.Tipo == TipoViatura.Ambulancia || crit < CriticidadeMaxima)
                 {
                     // RN04: já calcula o hospital para mostrar o trecho 2 previsto (linha tracejada na maquete)
                     oc.Hospital = _malha.HospitalMaisProximo(local);
