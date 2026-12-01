@@ -30,12 +30,12 @@ namespace CorredorVerde.Tests.API
 
             // Assert 1: começou o atendimento, com 4 s para cumprir
             Assert.Equal(ModoViatura.Atendimento, noLocal.Modo);
-            Assert.Equal(4.0, noLocal.AtendimentoRestanteSeg, precision: 1);
+            Assert.Equal(TemposDeTeste.AtendimentoSeg, noLocal.AtendimentoRestanteSeg, precision: 1);
             var estadoNoLocal = await ApiFactory.LerEstado(clienteHttp);
             Assert.Equal(StatusOcorrencia.EmAtendimento, estadoNoLocal.Ocorrencias[0].Status);
 
             // Act 2: passam os 4 s de atendimento (o relógio é o único atalho: na API de verdade ele roda sozinho)
-            api.Avancar(4.5);
+            api.Avancar(TemposDeTeste.AtendimentoSeg + TemposDeTeste.FolgaSeg);
 
             // Assert 2: a ambulância segue ao hospital, no trecho 2
             var aCaminhoDoHospital = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), IdsDasViaturas.AmbulanciaPatrulha);

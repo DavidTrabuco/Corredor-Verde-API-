@@ -52,10 +52,10 @@ namespace CorredorVerde.Tests.TestSupport
         // Faz o tempo andar em passos de 0,1 s; a cada passo, todos os semáforos se atualizam
         public void Avancar(double segundos)
         {
-            var passos = (int)Math.Round(segundos / 0.1);
+            var passos = (int)Math.Round(segundos / TemposDeTeste.PassoSeg);
             for (var i = 0; i < passos; i++)
             {
-                Cidade.TempoSeg += 0.1;
+                Cidade.TempoSeg += TemposDeTeste.PassoSeg;
                 foreach (var cruzamento in Cidade.Cruzamentos.Values)
                     Semaforo.Atualizar(cruzamento);
             }
