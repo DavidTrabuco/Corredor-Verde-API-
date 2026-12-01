@@ -35,78 +35,103 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 // RNF04: valida tudo antes de mexer na cidade
-                var tipoViatura = LerTipo(tipo);
-                var local = _malha.ObterCruzamento(cruzamento).Id;
-                if (criticidade is null || criticidade < CriticidadeMinima || criticidade > CriticidadeMaxima)
-                    throw new ValidacaoException($"Criticidade {criticidade} inválida: use 1, 2 ou 3.");
-                var crit = criticidade.Value;
+                var pedido = ValidarPedido(tipo, cruzamento, criticidade);
 
-                var candidatas = OrdenarCandidatas(tipoViatura, local);
-                if (candidatas.Count == 0)
-                    throw new ConflitoException(MensagemSemViaturaLivre(tipoViatura));
-
-                // RN15: a primeira da lista é a escolhida; as outras aparecem no log para explicar a escolha
-                var escolhida = candidatas[0];
-                var v = escolhida.Viatura;
-                var outras = string.Join(", ", candidatas.Skip(1).Select(c => $"{c.Viatura.Id} {DistanciaDaOutra(c.Distancia)}"));
-                var origemDaViatura = v.Modo == ModoViatura.Reserva ? ", sai da reserva"
-                    : v.Modo == ModoViatura.Retorno ? ", estava voltando à base"
-                    : "";
-                _log.Registrar(new[] { Tags.RN15, Tags.UC03 },
-                    $"{v.Id} é a viatura livre mais perto de {local} ({Quarteiroes(escolhida.Distancia)}{(outras.Length > 0 ? "; " + outras : "")}){origemDaViatura}.");
-
-                // Quem voltava para a base ou estava sem caminho começa do zero: a rota de volta é trocada pela do trecho 1 em IniciarTrecho
-                v.SemRota = false;
-
-                _cidade.SeqOcorrencia++;
-                var oc = new Ocorrencia
-                {
-                    Id = "OC-" + _cidade.SeqOcorrencia.ToString("D3"),
-                    Cruzamento = local,
-                    Criticidade = crit,
-                    Tipo = tipoViatura,
-                    ViaturaId = v.Id,
-                    Ordem = _cidade.SeqOcorrencia,
-                    Status = StatusOcorrencia.ACaminho,
-                    RegistradaEmSeg = _cidade.TempoSeg
-                };
-                _cidade.Ocorrencias.Add(oc);
-
-                v.Modo = ModoViatura.Emergencia;
-                v.Ocorrencia = oc;
-                v.Trecho = Viatura.TrechoAteOLocal;
-                v.Destino = local;
-
-                if (v.Tipo == TipoViatura.Ambulancia)
-                {
-                    // RN04: já calcula o hospital para mostrar o trecho 2 previsto (linha tracejada na maquete)
-                    oc.Hospital = _malha.HospitalMaisProximo(local);
-                    var trecho2 = oc.Hospital is null ? null
-                        : _malha.MenorCaminho(local, oc.Hospital.Cruzamento)
-                          ?? _malha.MenorCaminho(local, oc.Hospital.Cruzamento, passarPelasFalhas: true);
-                    v.Previsao = new List<string>();
-                    if (trecho2 is not null)
-                    {
-                        v.Previsao.Add(local);
-                        v.Previsao.AddRange(trecho2);
-                    }
-
-                    _log.Registrar(new[] { Tags.UC03, Tags.RN04 },
-                        $"{oc.Id} registrada em {local} (criticidade {crit}) para {v.Id}. Trechos: {v.IndoPara ?? v.Cruzamento} → {local} → {oc.Hospital?.Nome ?? "sem hospital alcançável"}.");
-                }
-                else
-                {
-                    v.Previsao = new List<string>();
-                    _log.Registrar(new[] { Tags.UC03, Tags.RN11 },
-                        $"{oc.Id} registrada em {local} (criticidade {crit}) para {v.Id}. Bombeiros vão só até o local.");
-                }
+                var viatura = EscolherViatura(pedido);
+                var ocorrencia = CriarOcorrencia(pedido, viatura);
+                DefinirTrechos(ocorrencia, viatura);
 
                 // RN06: abre o corredor do trecho 1
-                _viatura.IniciarTrecho(v);
-                return oc;
+                _viatura.IniciarTrecho(viatura);
+                return ocorrencia;
             }
         }
 
+        // RNF04: confere o tipo, o cruzamento e a criticidade, nessa ordem, sem mexer na cidade
+        private Pedido ValidarPedido(string? tipo, string? cruzamento, int? criticidade)
+        {
+            var tipoViatura = LerTipo(tipo);
+            var local = _malha.ObterCruzamento(cruzamento).Id;
+            if (criticidade is null || criticidade < CriticidadeMinima || criticidade > CriticidadeMaxima)
+                throw new ValidacaoException($"Criticidade {criticidade} inválida: use 1, 2 ou 3.");
+
+            return new Pedido(tipoViatura, local, criticidade.Value);
+        }
+
+        // RN15: a primeira da lista é a escolhida; as outras aparecem no log para explicar a escolha
+        private Viatura EscolherViatura(Pedido pedido)
+        {
+            var candidatas = OrdenarCandidatas(pedido.Tipo, pedido.Local);
+            if (candidatas.Count == 0)
+                throw new ConflitoException(MensagemSemViaturaLivre(pedido.Tipo));
+
+            var escolhida = candidatas[0];
+            var v = escolhida.Viatura;
+            var outras = string.Join(", ", candidatas.Skip(1).Select(c => $"{c.Viatura.Id} {DistanciaDaOutra(c.Distancia)}"));
+            var origemDaViatura = v.Modo == ModoViatura.Reserva ? ", sai da reserva"
+                : v.Modo == ModoViatura.Retorno ? ", estava voltando à base"
+                : "";
+            _log.Registrar(new[] { Tags.RN15, Tags.UC03 },
+                $"{v.Id} é a viatura livre mais perto de {pedido.Local} ({Quarteiroes(escolhida.Distancia)}{(outras.Length > 0 ? "; " + outras : "")}){origemDaViatura}.");
+
+            return v;
+        }
+
+        // Cria a ocorrência e põe a viatura a caminho do local (trecho 1)
+        private Ocorrencia CriarOcorrencia(Pedido pedido, Viatura v)
+        {
+            // Quem voltava para a base ou estava sem caminho começa do zero: a rota de volta é trocada pela do trecho 1 em IniciarTrecho
+            v.SemRota = false;
+
+            _cidade.SeqOcorrencia++;
+            var oc = new Ocorrencia
+            {
+                Id = "OC-" + _cidade.SeqOcorrencia.ToString("D3"),
+                Cruzamento = pedido.Local,
+                Criticidade = pedido.Criticidade,
+                Tipo = pedido.Tipo,
+                ViaturaId = v.Id,
+                Ordem = _cidade.SeqOcorrencia,
+                Status = StatusOcorrencia.ACaminho,
+                RegistradaEmSeg = _cidade.TempoSeg
+            };
+            _cidade.Ocorrencias.Add(oc);
+
+            v.Modo = ModoViatura.Emergencia;
+            v.Ocorrencia = oc;
+            v.Trecho = Viatura.TrechoAteOLocal;
+            v.Destino = pedido.Local;
+
+            return oc;
+        }
+
+        // RN04: a ambulância tem dois trechos (local e hospital). RN11: os bombeiros vão só até o local.
+        private void DefinirTrechos(Ocorrencia oc, Viatura v)
+        {
+            var local = oc.Cruzamento;
+            v.Previsao = new List<string>();
+
+            if (v.Tipo != TipoViatura.Ambulancia)
+            {
+                _log.Registrar(new[] { Tags.UC03, Tags.RN11 },
+                    $"{oc.Id} registrada em {local} (criticidade {oc.Criticidade}) para {v.Id}. Bombeiros vão só até o local.");
+                return;
+            }
+
+            // Já calcula o hospital para mostrar o trecho 2 previsto (linha tracejada na maquete)
+            oc.Hospital = _malha.HospitalMaisProximo(local);
+            var trecho2 = oc.Hospital is null ? null
+                : _malha.MenorCaminho(local, oc.Hospital.Cruzamento)
+                  ?? _malha.MenorCaminho(local, oc.Hospital.Cruzamento, passarPelasFalhas: true);
+            if (trecho2 is not null)
+            {
+                v.Previsao.Add(local);
+                v.Previsao.AddRange(trecho2);
+            }
+
+            _log.Registrar(new[] { Tags.UC03, Tags.RN04 },
+                $"{oc.Id} registrada em {local} (criticidade {oc.Criticidade}) para {v.Id}. Trechos: {v.IndoPara ?? v.Cruzamento} → {local} → {oc.Hospital?.Nome ?? "sem hospital alcançável"}.");
+        }
         // RN15: livres = patrulhando, de reserva ou voltando para a base.
         // Ordem: menos quarteirões; em empate, a da patrulha; depois o ID.
         private List<Candidata> OrdenarCandidatas(TipoViatura tipo, string destino)
@@ -161,5 +186,8 @@ namespace CorredorVerde.Application.Service
             n == SemCaminho ? Quarteiroes(n) : $"a {Quarteiroes(n)}";
 
         private record Candidata(Viatura Viatura, int Distancia);
+
+        // O que o pedido de emergência traz, já conferido
+        private record Pedido(TipoViatura Tipo, string Local, int Criticidade);
     }
 }

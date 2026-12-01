@@ -78,6 +78,60 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.True(cenario.LogTem("OC-001 registrada em C15 (criticidade 1) para AMB-01. Trechos: C11 → C15 → Hospital Sul."));
         }
 
+        [Fact(DisplayName = "RN04 · A ambulância já nasce com a previsão do trecho 2 (do local ao hospital)")]
+        [Trait("Requisito", "RN04")]
+        [Trait("Requisito", "UC03")]
+        public void Registrar_DeveMontarAPrevisaoDoTrecho2_QuandoEAmbulancia()
+        {
+            // Arrange
+            var cenario = CidadeFactory.Criar();
+
+            // Act: emergência em C15; o hospital é o Hospital Sul, em C18
+            cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
+
+            // Assert: a previsão começa no local e termina no hospital
+            var previsao = cenario.PegarViatura(IdsDasViaturas.AmbulanciaPatrulha).Previsao;
+            Assert.Equal("C15", previsao.First());
+            Assert.Equal("C18", previsao.Last());
+        }
+
+        [Fact(DisplayName = "RN12 · Cada ocorrência recebe a próxima ordem de registro (é ela que desempata os corredores)")]
+        [Trait("Requisito", "RN12")]
+        [Trait("Requisito", "UC03")]
+        public void Registrar_DeveNumerarAsOcorrenciasEmSequencia()
+        {
+            // Arrange
+            var cenario = CidadeFactory.Criar();
+
+            // Act: duas emergências, uma para cada ambulância
+            var primeira = cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
+            var segunda = cenario.Emergencias.Registrar("Ambulancia", "C8", 1);
+
+            // Assert
+            Assert.Equal(1, primeira.Ordem);
+            Assert.Equal(2, segunda.Ordem);
+        }
+
+        [Fact(DisplayName = "RN13 · Quem estava sem rota recomeça do zero: avisa e espera, em vez de passar direto pela falha")]
+        [Trait("Requisito", "RN13")]
+        [Trait("Requisito", "UC03")]
+        public void Registrar_DeveAvisarSemCaminho_QuandoAViaturaEscolhidaEstavaSemRota()
+        {
+            // Arrange: a coluna C3, C8, C13, C18 está em falha e a AMB-01 ficou marcada como sem rota de um serviço anterior
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
+            var ambulancia = cenario.PegarViatura(IdsDasViaturas.AmbulanciaPatrulha);
+            ambulancia.SemRota = true;
+
+            // Act
+            cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
+
+            // Assert: a marca antiga foi apagada; a viatura avisa, fica sem rota e espera 1 s antes de tentar de novo
+            Assert.True(ambulancia.SemRota);
+            Assert.Empty(ambulancia.Rota);
+            Assert.True(cenario.LogTem("Sem caminho de C11 até C15: semáforos em falha bloqueiam a passagem. AMB-01 foi avisada e aguarda."));
+        }
+
         // A RN11 não depende da gravidade: nenhuma das três criticidades dá hospital aos bombeiros
         [Theory(DisplayName = "RN11 · Os bombeiros vão só até o local, sem hospital, em qualquer criticidade")]
         [InlineData(1)]
