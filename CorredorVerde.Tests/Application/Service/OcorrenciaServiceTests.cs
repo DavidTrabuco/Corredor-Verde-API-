@@ -44,6 +44,24 @@ namespace CorredorVerde.Tests.Application.Service
             Assert.True(cenario.LogTem("AMB-02 é a viatura livre mais perto de C15 (1 quarteirão; AMB-01 a 4 quarteirões), sai da reserva."));
         }
 
+        [Fact(DisplayName = "RN15 · A viatura que não tem caminho até o local aparece no log como 'sem caminho', e não 'a sem caminho'")]
+        [Trait("Requisito", "RN15")]
+        [Trait("Requisito", "RNF04")]
+        public void Registrar_DeveEscreverSemCaminho_QuandoOutraViaturaNaoAlcancaOLocal()
+        {
+            // Arrange: a coluna C3, C8, C13, C18 está em falha, então AMB-01 (na base, C11) não alcança C15; AMB-02 está em C14
+            var cenario = CidadeFactory.Criar();
+            cenario.ColocarEmFalha("C3", "C8", "C13", "C18");
+            cenario.PegarViatura(IdsDasViaturas.AmbulanciaReserva).Cruzamento = "C14";
+
+            // Act
+            var ocorrencia = cenario.Emergencias.Registrar("Ambulancia", "C15", 1);
+
+            // Assert: vai a AMB-02, e o log diz que AMB-01 está sem caminho
+            Assert.Equal(IdsDasViaturas.AmbulanciaReserva, ocorrencia.ViaturaId);
+            Assert.True(cenario.LogTem("AMB-02 é a viatura livre mais perto de C15 (1 quarteirão; AMB-01 sem caminho), sai da reserva."));
+        }
+
         [Fact(DisplayName = "RN04 · A ambulância já nasce com o hospital mais próximo definido")]
         [Trait("Requisito", "RN04")]
         [Trait("Requisito", "UC03")]

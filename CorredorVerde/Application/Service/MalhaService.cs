@@ -15,7 +15,7 @@ namespace CorredorVerde.Application.Service
             _cidade = cidade;
         }
 
-        public Cruzamento ObterCruzamento(string id)
+        public Cruzamento ObterCruzamento(string? id)
         {
             lock (_cidade.Trava)
             {

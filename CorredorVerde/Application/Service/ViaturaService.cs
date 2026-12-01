@@ -30,7 +30,7 @@ namespace CorredorVerde.Application.Service
         {
             lock (_cidade.Trava)
             {
-                if (!_cidade.Viaturas.TryGetValue(id ?? string.Empty, out var viatura))
+                if (!_cidade.Viaturas.TryGetValue(id, out var viatura))
                     throw new NaoEncontradoException($"Viatura {id} não existe.");
                 return viatura;
             }
