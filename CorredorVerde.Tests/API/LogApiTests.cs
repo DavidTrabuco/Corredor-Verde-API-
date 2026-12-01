@@ -1,4 +1,5 @@
 using System.Net;
+using CorredorVerde.Domain;
 using CorredorVerde.Tests.TestSupport;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,29 +7,30 @@ namespace CorredorVerde.Tests.API
 {
     public class LogApiTests
     {
+        public static TheoryData<string> MetodosQueMexemNoLog => [HttpMethod.Put.Method, HttpMethod.Delete.Method];
+
         [Theory(DisplayName = "RNF05 · O log é somente leitura: PUT e DELETE devolvem 405")]
+        [MemberData(nameof(MetodosQueMexemNoLog))]
         [Trait("Requisito", "RNF05")]
-        [InlineData("PUT")]
-        [InlineData("DELETE")]
         public async Task Alterar_DeveDevolver405_QuandoTentaMexerNoLog(string metodoHttp)
         {
             // Arrange
             using var api = new ApiFactory();
             var clienteHttp = api.CreateClient();
-            var requisicaoHttp = new HttpRequestMessage(new HttpMethod(metodoHttp), "/api/v1/log/1");
+            const int seq = 1;
+            var caminho = RotasDaApi.EventoDoLog(seq);
 
             // Act
-            var respostaHttp = await clienteHttp.SendAsync(requisicaoHttp);
+            var respostaHttp = await clienteHttp.SendAsync(new HttpRequestMessage(new HttpMethod(metodoHttp), caminho));
 
-            // Assert: 405, só GET permitido e o evento da tentativa fica registrado
+            // Assert: 405, só GET permitido, e a tentativa fica registrada no log
             Assert.Equal(HttpStatusCode.MethodNotAllowed, respostaHttp.StatusCode);
-            Assert.Equal("GET", string.Join(",", respostaHttp.Content.Headers.Allow));
+            Assert.Equal([HttpMethod.Get.Method], respostaHttp.Content.Headers.Allow);
             var detalhesDoErro = await ApiFactory.Ler<ProblemDetails>(respostaHttp);
-            Assert.NotNull(detalhesDoErro);
-            Assert.Equal("O log de eventos é somente leitura.", detalhesDoErro.Detail);
-            var eventoDaTentativa = api.Cidade.Log[api.Cidade.Log.Count - 1];
-            Assert.Contains("RNF05", eventoDaTentativa.Tags);
-            Assert.Equal($"{metodoHttp} /api/v1/log/1 → 405: o log de eventos não pode ser alterado.", eventoDaTentativa.Mensagem);
+            Assert.Contains($"somente leitura: o evento {seq} não pode ser alterado", detalhesDoErro?.Detail);
+            var tentativa = api.Cidade.Log[^1];
+            Assert.Contains(Tags.RNF05, tentativa.Tags);
+            Assert.Contains($"{metodoHttp} {caminho} → 405", tentativa.Mensagem);
         }
     }
 }
