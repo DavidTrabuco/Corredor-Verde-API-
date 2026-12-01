@@ -82,7 +82,7 @@ namespace CorredorVerde.Application.Service
                     return;
                 }
 
-                if (!s.EmAmarelo && t - s.DesdeSeg >= cfg.VerdeSeg - ToleranciaDeTempo.EpsilonSeg)
+                if (!s.EmAmarelo && VerdeTerminou(s.DesdeSeg, cfg.VerdeSeg, t))
                 {
                     s.EmAmarelo = true;
                     s.DesdeSeg = t;
@@ -95,6 +95,10 @@ namespace CorredorVerde.Application.Service
                 }
             }
         }
+
+        // RN03: o verde dura o tempo configurado inteiro (8 s) antes de o amarelo começar
+        private static bool VerdeTerminou(double desdeSeg, double verdeSeg, double agoraSeg)
+            => agoraSeg - desdeSeg >= verdeSeg - ToleranciaDeTempo.EpsilonSeg;
 
         // RN02: o amarelo dura o tempo configurado inteiro (2 s) antes de a fase trocar
         private static bool AmareloTerminou(double desdeSeg, double amareloSeg, double agoraSeg)
