@@ -29,13 +29,13 @@ namespace CorredorVerde.Domain.Options
         public int TickMs { get; set; } = 100;
 
         [Required, MinLength(1)]
-        public List<HospitalOptions> Hospitais { get; set; } = new();
+        public List<HospitalOptions> Hospitais { get; set; } = [];
 
         [Required, MinLength(1)]
-        public List<BaseOptions> Bases { get; set; } = new();
+        public List<BaseOptions> Bases { get; set; } = [];
 
         [Required, MinLength(1)]
-        public List<ViaturaOptions> Viaturas { get; set; } = new();
+        public List<ViaturaOptions> Viaturas { get; set; } = [];
     }
 
     public class HospitalOptions

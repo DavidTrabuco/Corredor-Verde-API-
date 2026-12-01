@@ -6,6 +6,6 @@ namespace CorredorVerde.Domain.Entidades
         public int Coluna { get; set; }
         public int Linha { get; set; }
         public Semaforo Semaforo { get; set; } = new();
-        public List<ReservaCorredor> Reservas { get; set; } = new();
+        public List<ReservaCorredor> Reservas { get; set; } = [];
     }
 }

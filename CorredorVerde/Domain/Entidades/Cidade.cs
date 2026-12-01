@@ -13,14 +13,13 @@ namespace CorredorVerde.Domain.Entidades
 
         public SimulacaoOptions Config { get; private set; } = new();
 
-        public Dictionary<string, Cruzamento> Cruzamentos { get; } = new();
-        public Dictionary<string, Viatura> Viaturas { get; } = new();
-        public List<Ocorrencia> Ocorrencias { get; } = new();
-        public List<Hospital> Hospitais { get; } = new();
-        public List<Base> Bases { get; } = new();
-        public List<EventoLog> Log { get; } = new();
-        public Dictionary<string, int> Contagem { get; } = new();
-        public HashSet<string> JaLogado { get; } = new();
+        public Dictionary<string, Cruzamento> Cruzamentos { get; } = [];
+        public Dictionary<string, Viatura> Viaturas { get; } = [];
+        public List<Ocorrencia> Ocorrencias { get; } = [];
+        public List<Hospital> Hospitais { get; } = [];
+        public List<Base> Bases { get; } = [];
+        public List<EventoLog> Log { get; } = [];
+        public HashSet<string> JaLogado { get; } = [];
 
         public double TempoSeg { get; set; }
         public bool Pausado { get; set; }
@@ -49,7 +48,6 @@ namespace CorredorVerde.Domain.Entidades
                 Hospitais.Clear();
                 Bases.Clear();
                 Log.Clear();
-                Contagem.Clear();
                 JaLogado.Clear();
                 TempoSeg = 0;
                 Pausado = false;
@@ -91,11 +89,18 @@ namespace CorredorVerde.Domain.Entidades
                 }
 
                 foreach (var b in opcoes.Bases)
+                {
+                    if (!Cruzamentos.ContainsKey(b.Cruzamento))
+                    {
+                        avisos.Add($"A base {b.Nome} foi ignorada: o cruzamento {b.Cruzamento} não existe na malha.");
+                        continue;
+                    }
                     Bases.Add(new Base { Nome = b.Nome, Cruzamento = b.Cruzamento, Tipo = b.Tipo });
+                }
 
                 foreach (var v in opcoes.Viaturas)
                 {
-                    var baseDoTipo = Bases.FirstOrDefault(b => b.Tipo == v.Tipo && Cruzamentos.ContainsKey(b.Cruzamento));
+                    var baseDoTipo = Bases.FirstOrDefault(b => b.Tipo == v.Tipo);
                     var cruzamento = baseDoTipo?.Cruzamento ?? IdDe(0, 0);
                     if (baseDoTipo is null)
                         avisos.Add($"{v.Id} não tem base válida para o tipo {v.Tipo}: começa em {cruzamento}.");

@@ -1,58 +1,83 @@
 using System.Net;
 using System.Net.Http.Json;
 using CorredorVerde.Application.DTO.Response;
+using CorredorVerde.Domain.Entidades;
 using CorredorVerde.Domain.Enums;
 using CorredorVerde.Tests.TestSupport;
 using Xunit.Sdk;
 
 namespace CorredorVerde.Tests.API
 {
+    // Uma emergência pela API, como a maquete faz: registra, lê o estado e avisa cada chegada.
+    // O relógio é o único atalho (na API de verdade ele anda sozinho). Cada teste confere uma etapa do caminho.
     public class ViaturaApiTests
     {
         // Uma rota da malha de teste tem no máximo uns 10 cruzamentos; passar disso é sinal de que a viatura travou
         private const int LimiteDeChegadas = 20;
 
-        [Fact(DisplayName = "UC03 · Uma emergência de ponta a ponta pela API: do chamado ao hospital, com a maquete avisando cada chegada")]
-        [Trait("Requisito", "UC03")]
+        [Fact(DisplayName = "UC05 · Pela API, ao chegar ao local a ambulância começa os 4 s de atendimento")]
+        [Trait("Requisito", "UC05")]
+        [Trait("Requisito", "RN09")]
+        public async Task Chegadas_DevemComecarOAtendimento_QuandoAAmbulanciaChegaAoLocal()
+        {
+            // Arrange: emergência em C15 para a AMB-01
+            using var api = new ApiFactory();
+            var clienteHttp = api.CreateClient();
+            await ApiFactory.RegistrarEmergencia(clienteHttp, TipoViatura.Ambulancia, "C15", 1);
+
+            // Act: a maquete avisa cada chegada até o local
+            var noLocal = await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
+
+            // Assert
+            Assert.Equal(ModoViatura.Atendimento, noLocal.Modo);
+            Assert.Equal(TemposDeTeste.AtendimentoSeg, noLocal.AtendimentoRestanteSeg, precision: 1);
+            Assert.Equal(StatusOcorrencia.EmAtendimento, Assert.Single((await ApiFactory.LerEstado(clienteHttp)).Ocorrencias).Status);
+        }
+
+        [Fact(DisplayName = "RN09 · Pela API, terminado o atendimento a ambulância segue ao hospital mais próximo")]
+        [Trait("Requisito", "RN09")]
+        [Trait("Requisito", "RN04")]
+        public async Task Relogio_DeveMandarAAmbulanciaAoHospital_QuandoOAtendimentoAcaba()
+        {
+            // Arrange: a AMB-01 já chegou ao local da emergência em C15
+            using var api = new ApiFactory();
+            var clienteHttp = api.CreateClient();
+            await ApiFactory.RegistrarEmergencia(clienteHttp, TipoViatura.Ambulancia, "C15", 1);
+            await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
+
+            // Act: passam os 4 s de atendimento
+            api.Avancar(TemposDeTeste.AtendimentoSeg + TemposDeTeste.FolgaSeg);
+
+            // Assert: segue no trecho 2, para o Hospital Sul, e a previsão tracejada sai do mapa (agora é a rota de verdade)
+            var ambulancia = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), IdsDasViaturas.AmbulanciaPatrulha);
+            Assert.Equal(ModoViatura.Emergencia, ambulancia.Modo);
+            Assert.Equal(Viatura.TrechoAteOHospital, ambulancia.Trecho);
+            Assert.Equal(LugaresDeTeste.HospitalSul, ambulancia.Destino);
+            Assert.Equal(LugaresDeTeste.NomeDoHospitalSul, ambulancia.Hospital);
+            Assert.Empty(ambulancia.Previsao);
+        }
+
+        [Fact(DisplayName = "UC05 · Pela API, ao chegar ao hospital a ocorrência é encerrada e nenhum cruzamento fica reservado")]
         [Trait("Requisito", "UC05")]
         [Trait("Requisito", "RN08")]
         [Trait("Requisito", "RN09")]
-        public async Task Emergencia_DeveSerEncerrada_QuandoAAmbulanciaCumpreOsDoisTrechos()
+        public async Task Chegadas_DevemEncerrarAOcorrencia_QuandoAAmbulanciaChegaAoHospital()
         {
-            // Arrange: a ambulância AMB-01 é chamada para C15 (o registro é conferido: precisa dar 201)
+            // Arrange: a AMB-01 já atendeu em C15 e está a caminho do hospital
             using var api = new ApiFactory();
             var clienteHttp = api.CreateClient();
-            var ocorrencia = await ApiFactory.RegistrarEmergencia(clienteHttp, "Ambulancia", "C15", 1);
-            Assert.Equal(StatusOcorrencia.ACaminho, ocorrencia.Status);
-
-            // Act 1: a maquete avisa cada chegada, seguindo a rota que o estado mostra, até o local da emergência
-            var noLocal = await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
-
-            // Assert 1: começou o atendimento, com 4 s para cumprir
-            Assert.Equal(ModoViatura.Atendimento, noLocal.Modo);
-            Assert.Equal(TemposDeTeste.AtendimentoSeg, noLocal.AtendimentoRestanteSeg, precision: 1);
-            var estadoNoLocal = await ApiFactory.LerEstado(clienteHttp);
-            Assert.Equal(StatusOcorrencia.EmAtendimento, estadoNoLocal.Ocorrencias[0].Status);
-
-            // Act 2: passam os 4 s de atendimento (o relógio é o único atalho: na API de verdade ele roda sozinho)
+            await ApiFactory.RegistrarEmergencia(clienteHttp, TipoViatura.Ambulancia, "C15", 1);
+            await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
             api.Avancar(TemposDeTeste.AtendimentoSeg + TemposDeTeste.FolgaSeg);
 
-            // Assert 2: a ambulância segue ao hospital, no trecho 2
-            var aCaminhoDoHospital = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), IdsDasViaturas.AmbulanciaPatrulha);
-            Assert.Equal(ModoViatura.Emergencia, aCaminhoDoHospital.Modo);
-            Assert.Equal(2, aCaminhoDoHospital.Trecho);
-            Assert.Equal("C18", aCaminhoDoHospital.Destino);
-            Assert.Equal("Hospital Sul", aCaminhoDoHospital.Hospital);
-
-            // Act 3: a maquete avisa cada chegada até o hospital
+            // Act: a maquete avisa cada chegada até o hospital
             var noHospital = await AvisarChegadasAteTerminarOTrecho(clienteHttp, IdsDasViaturas.AmbulanciaPatrulha);
 
-            // Assert 3: ocorrência encerrada, ambulância de volta à patrulha e nenhum cruzamento com reserva
+            // Assert: ocorrência encerrada, ambulância de volta à patrulha e nenhum cruzamento com reserva
             Assert.Equal(ModoViatura.Patrulha, noHospital.Modo);
-            var estadoFinal = await ApiFactory.LerEstado(clienteHttp);
-            Assert.Equal(StatusOcorrencia.Encerrada, estadoFinal.Ocorrencias[0].Status);
-            foreach (var semaforo in estadoFinal.Semaforos)
-                Assert.Empty(semaforo.Reservas);
+            var estado = await ApiFactory.LerEstado(clienteHttp);
+            Assert.Equal(StatusOcorrencia.Encerrada, Assert.Single(estado.Ocorrencias).Status);
+            Assert.All(estado.Semaforos, semaforo => Assert.Empty(semaforo.Reservas));
         }
 
         // Faz o papel da maquete: lê o estado, vê o próximo cruzamento da rota e avisa a chegada, até a viatura sair da emergência.
@@ -64,10 +89,10 @@ namespace CorredorVerde.Tests.API
                 var viatura = ApiFactory.ViaturaDe(await ApiFactory.LerEstado(clienteHttp), idDaViatura);
                 if (viatura.Modo != ModoViatura.Emergencia)
                     return viatura;
+                if (viatura.Rota.Count == 0)
+                    throw new XunitException($"{idDaViatura} está em emergência, mas sem rota para seguir.");
 
-                Assert.NotEmpty(viatura.Rota);
-                var proximoCruzamento = viatura.Rota[0].Cruzamento;
-                var respostaDaChegada = await clienteHttp.PostAsJsonAsync($"/api/v1/viaturas/{idDaViatura}/chegada", new { cruzamento = proximoCruzamento });
+                var respostaDaChegada = await clienteHttp.PostAsJsonAsync(RotasDaApi.Chegada(idDaViatura), new { cruzamento = viatura.Rota[0].Cruzamento });
                 Assert.Equal(HttpStatusCode.NoContent, respostaDaChegada.StatusCode);
             }
 

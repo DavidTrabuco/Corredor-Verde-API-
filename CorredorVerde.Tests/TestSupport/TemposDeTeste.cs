@@ -13,6 +13,9 @@ namespace CorredorVerde.Tests.TestSupport
         // Tempo que a viatura fica no local da emergência
         public const double AtendimentoSeg = 4;
 
+        // Quanto a viatura espera na faixa antes de cruzar um semáforo em falha (RN13)
+        public const double CautelaSeg = 1;
+
         // Folga para passar um pouco do instante exato sem depender de arredondamento
         public const double FolgaSeg = 0.5;
 

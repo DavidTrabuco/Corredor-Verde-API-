@@ -169,9 +169,9 @@ Responde **204**. Se a viatura estiver em emergência, o cruzamento sai da reser
 ### `GET /api/v1/cruzamentos/{id}/pode-atravessar?eixo=NS&viaturaId=AMB-01` (RN07, RN13)
 A maquete pergunta antes de cruzar a faixa de parada.
 ```json
-{ "pode": true, "cautela": false, "luz": "Verde" }
+{ "pode": true, "cautela": false, "cautelaSeg": 0, "luz": "Verde" }
 ```
-Com `luz: "Piscante"`, a resposta vem com `pode: true` e `cautela: true`. Nesse caso, a maquete para a viatura por `cautelaSeg` (1 s) e depois segue.
+Com `luz: "Piscante"`, a resposta vem com `pode: true`, `cautela: true` e `cautelaSeg` com o tempo de parada na faixa (o `CautelaSeg` do `appsettings.json`, 1 s). A maquete para a viatura por esse tempo e depois segue. Sem cautela, `cautelaSeg` vem 0.
 
 ### `POST /api/v1/cruzamentos/{id}/falha` (UC09, RN13)
 ```json

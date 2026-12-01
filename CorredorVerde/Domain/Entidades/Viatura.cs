@@ -27,8 +27,8 @@ namespace CorredorVerde.Domain.Entidades
         public Ocorrencia? Ocorrencia { get; set; }
         public int Trecho { get; set; }
         public string? Destino { get; set; }
-        public List<PassoRota> Rota { get; set; } = new();
-        public List<string> Previsao { get; set; } = new();
+        public List<PassoRota> Rota { get; set; } = [];
+        public List<string> Previsao { get; set; } = [];
         public bool SemRota { get; set; }
         public double? AtendimentoAteSeg { get; set; }
         public double ProximaTentativaSeg { get; set; }
@@ -38,14 +38,14 @@ namespace CorredorVerde.Domain.Entidades
         {
             Ocorrencia = null;
             Trecho = SemTrecho;
-            Previsao = new List<string>();
+            Previsao = [];
             AtendimentoAteSeg = null;
         }
 
         // Apaga a rota calculada e o aviso de que estava sem caminho
         public void LimparRota()
         {
-            Rota = new List<PassoRota>();
+            Rota = [];
             SemRota = false;
         }
     }

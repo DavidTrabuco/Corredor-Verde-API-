@@ -6,18 +6,11 @@ using CorredorVerde.Domain.Interfaces;
 namespace CorredorVerde.Application.Service
 {
     // RN01, RN02, RN03: ciclo fixo com amarelo. RN07: só atravessa com verde. RN13: falha = piscante.
-    public class SemaforoService : ISemaforoService
+    public class SemaforoService(Cidade cidade, IMalhaService malha, ILogEventosService log) : ISemaforoService
     {
-        private readonly Cidade _cidade;
-        private readonly IMalhaService _malha;
-        private readonly ILogEventosService _log;
-
-        public SemaforoService(Cidade cidade, IMalhaService malha, ILogEventosService log)
-        {
-            _cidade = cidade;
-            _malha = malha;
-            _log = log;
-        }
+        private readonly Cidade _cidade = cidade;
+        private readonly IMalhaService _malha = malha;
+        private readonly ILogEventosService _log = log;
 
         public Luz Luz(string cruzamentoId, Eixo eixo)
         {
@@ -73,7 +66,6 @@ namespace CorredorVerde.Application.Service
                     {
                         s.EmAmarelo = true;
                         s.DesdeSeg = t;
-                        _log.Contar(Tags.RN02);
                         return;
                     }
 
@@ -86,12 +78,10 @@ namespace CorredorVerde.Application.Service
                 {
                     s.EmAmarelo = true;
                     s.DesdeSeg = t;
-                    _log.Contar(Tags.RN02);
                 }
                 else if (s.EmAmarelo && AmareloTerminou(s.DesdeSeg, cfg.AmareloSeg, t))
                 {
                     TrocarFase(s);
-                    _log.Contar(Tags.RN03);
                 }
             }
         }
@@ -104,7 +94,7 @@ namespace CorredorVerde.Application.Service
         private static bool AmareloTerminou(double desdeSeg, double amareloSeg, double agoraSeg)
             => agoraSeg - desdeSeg >= amareloSeg - ToleranciaDeTempo.EpsilonSeg;
 
-        // RN07: só atravessa com verde; em falha passa com cautela (RN13)
+        // RN07: só atravessa com verde. RN13: em falha, para na faixa pelo tempo de cautela da configuração e depois passa.
         public ResultadoTravessia PodeAtravessar(string cruzamentoId, Eixo eixo, string? viaturaId)
         {
             lock (_cidade.Trava)
@@ -113,24 +103,23 @@ namespace CorredorVerde.Application.Service
                 if (luz == Domain.Enums.Luz.Verde)
                     return new ResultadoTravessia(true, false, luz);
                 if (luz == Domain.Enums.Luz.Piscante)
-                    return new ResultadoTravessia(true, true, luz);
+                    return new ResultadoTravessia(true, true, luz, _cidade.Config.CautelaSeg);
 
                 Viatura? viatura = null;
                 if (viaturaId is not null)
                     _cidade.Viaturas.TryGetValue(viaturaId, out viatura);
 
-                // A espera só vai para o log quando a viatura está em emergência; fora disso, só conta
+                // A espera só vai para o log quando a viatura está em emergência; fora disso, só devolve a resposta
                 if (viatura is null || viatura.Modo != ModoViatura.Emergencia)
                 {
-                    _log.Contar(Tags.RN07);
                     return new ResultadoTravessia(false, false, luz);
                 }
 
                 var chave = ChavesJaLogado.Espera(viatura.Id, cruzamentoId);
                 if (_cidade.JaLogado.Add(chave))
                 {
-                    _log.Registrar(new[] { Tags.RN07, Tags.UC01 },
-                        $"{viaturaId} parou na faixa de {cruzamentoId}: {luz.ToString().ToLowerInvariant()} para {NomeEixo(eixo)}. Espera o verde.");
+                    _log.Registrar([Tags.RN07, Tags.UC01],
+                        $"{viaturaId} parou na faixa de {cruzamentoId}: {luz.ToString().ToLowerInvariant()} para {TextoDoLog.NomeDoEixo(eixo)}. Espera o verde.");
                 }
 
                 return new ResultadoTravessia(false, false, luz);
@@ -143,7 +132,7 @@ namespace CorredorVerde.Application.Service
             lock (_cidade.Trava)
             {
                 var antes = cruzamento.Reservas.Count;
-                cruzamento.Reservas = cruzamento.Reservas.Where(r => r.ViaturaId != viaturaId).ToList();
+                cruzamento.Reservas = [.. cruzamento.Reservas.Where(r => r.ViaturaId != viaturaId)];
                 if (cruzamento.Reservas.Count == antes)
                     return false;
 
@@ -160,10 +149,6 @@ namespace CorredorVerde.Application.Service
             s.EixoVerde = s.EixoVerde == Eixo.NS ? Eixo.LO : Eixo.NS;
             s.EmAmarelo = false;
             s.DesdeSeg = _cidade.TempoSeg;
-            _log.Contar(Tags.UC02);
-            _log.Contar(Tags.RN01);
         }
-
-        public static string NomeEixo(Eixo eixo) => eixo == Eixo.NS ? "Norte-Sul" : "Leste-Oeste";
     }
 }

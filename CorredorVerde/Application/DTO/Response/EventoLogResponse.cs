@@ -7,7 +7,7 @@ namespace CorredorVerde.Application.DTO.Response
     {
         public int Seq { get; set; }
         public double TempoSeg { get; set; }
-        public List<string> Tags { get; set; } = new();
+        public List<string> Tags { get; set; } = [];
         public string Mensagem { get; set; } = string.Empty;
         public TipoEvento Tipo { get; set; }
 
@@ -15,7 +15,7 @@ namespace CorredorVerde.Application.DTO.Response
         {
             Seq = evento.Seq,
             TempoSeg = Math.Round(evento.TempoSeg, 2),
-            Tags = evento.Tags.ToList(),
+            Tags = [.. evento.Tags],
             Mensagem = evento.Mensagem,
             Tipo = evento.Tipo
         };

@@ -9,26 +9,19 @@ namespace CorredorVerde.Middlewares
 {
     // Ponto único que transforma QUALQUER exceção não tratada em ProblemDetails.
     // Service só lança; quem decide o status HTTP é esta classe.
-    public class GlobalExceptionHandler : IExceptionHandler
+    public class GlobalExceptionHandler(IProblemDetailsService problemDetails, ILogEventosService logEventos, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
     {
-        private readonly IProblemDetailsService _problemDetails;
-        private readonly ILogEventosService _logEventos;
-        private readonly ILogger<GlobalExceptionHandler> _logger;
-
-        public GlobalExceptionHandler(IProblemDetailsService problemDetails, ILogEventosService logEventos, ILogger<GlobalExceptionHandler> logger)
-        {
-            _problemDetails = problemDetails;
-            _logEventos = logEventos;
-            _logger = logger;
-        }
+        private readonly IProblemDetailsService _problemDetails = problemDetails;
+        private readonly ILogEventosService _logEventos = logEventos;
+        private readonly ILogger<GlobalExceptionHandler> _logger = logger;
 
         public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception ex, CancellationToken ct)
         {
             var (status, titulo, detalhe) = ex switch
             {
-                ValidacaoException     => (StatusCodes.Status400BadRequest, "Requisição inválida", ex.Message),
+                ValidacaoException => (StatusCodes.Status400BadRequest, "Requisição inválida", ex.Message),
                 NaoEncontradoException => (StatusCodes.Status404NotFound, "Recurso não encontrado", ex.Message),
-                ConflitoException      => (StatusCodes.Status409Conflict, "Conflito", ex.Message),
+                ConflitoException => (StatusCodes.Status409Conflict, "Conflito", ex.Message),
 
                 // Qualquer outra coisa é bug: mensagem genérica, NUNCA ex.Message (pode vazar detalhes internos)
                 _ => (StatusCodes.Status500InternalServerError, "Erro inesperado", "Ocorreu um erro inesperado. Tente novamente mais tarde.")
@@ -41,10 +34,11 @@ namespace CorredorVerde.Middlewares
             }
             else
             {
-                _logger.LogInformation("{Excecao} em {Caminho}: {Mensagem}", ex.GetType().Name, http.Request.Path, ex.Message);
+                if (_logger.IsEnabled(LogLevel.Information))
+                    _logger.LogInformation("{Excecao} em {Caminho}: {Mensagem}", ex.GetType().Name, http.Request.Path, ex.Message);
 
                 // RNF04: a recusa também aparece no log de eventos da maquete
-                _logEventos.Registrar(new[] { Tags.API, Tags.RNF04 },
+                _logEventos.Registrar([Tags.API, Tags.RNF04],
                     $"{http.Request.Method} {http.Request.Path} → {status}: {ex.Message}",
                     TipoEvento.Erro);
             }

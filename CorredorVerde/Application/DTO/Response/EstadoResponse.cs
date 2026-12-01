@@ -6,8 +6,8 @@ namespace CorredorVerde.Application.DTO.Response
         public double TempoSeg { get; set; }
         public bool Pausado { get; set; }
         public int Velocidade { get; set; }
-        public List<SemaforoResponse> Semaforos { get; set; } = new();
-        public List<ViaturaResponse> Viaturas { get; set; } = new();
-        public List<OcorrenciaResponse> Ocorrencias { get; set; } = new();
+        public List<SemaforoResponse> Semaforos { get; set; } = [];
+        public List<ViaturaResponse> Viaturas { get; set; } = [];
+        public List<OcorrenciaResponse> Ocorrencias { get; set; } = [];
     }
 }

@@ -1,64 +1,82 @@
-# Code review — Corredor Verde API
+# Code review final — Corredor Verde API
 
-Revisão feita em PRs pequenos, um por problema. Cada item diz o que foi encontrado, onde, o risco, e se foi **corrigido** (com o PR) ou está **pendente**. A lista completa de smells, com a situação de cada um, está em `docs/revisao-de-smells.md`.
+Revisão feita em PRs pequenos (#18 a #50) e fechada num último PR que resolve tudo o que ainda estava pendente. Cada item diz o que foi encontrado, onde, o risco e como ficou. A situação item a item, com o PR de cada um, está em `docs/revisao-de-smells.md`; as sabotagens do exercício estão em `docs/resumo-das-sabotagens.md`.
+
+**Como a revisão final foi feita**
+1. Leitura completa de todo o código de produção e de todos os testes.
+2. `dotnet format --verify-no-changes --severity info`, que lista as mesmas sugestões que o Visual Studio mostra com os três pontinhos.
+3. Checagem por mutação: cada linha importante é quebrada de propósito e algum teste precisa falhar. Linha quebrada sem teste falhando é lacuna de teste (ou código que não faz falta).
+4. Defeito novo só foi corrigido depois de um teste que falhava antes do conserto.
 
 ## 1. Defeitos reais (comportamento errado, não só estilo)
 
 | # | O que foi encontrado | Onde | Risco | Situação |
 |---|---|---|---|---|
-| D1 | Erro 400 com texto em inglês quando falta `eixo` ou ele é inválido | `ValidacaoExtensao` | Viola o RNF04 (mensagens em português); a maquete mostra texto em inglês | Corrigido (#26), com teste |
-| D2 | Cruzamento em branco gerava "Cruzamento  não existe" (dois espaços) | `MalhaService.ObterCruzamento` | Mensagem confusa ao usuário da API | Corrigido (#29), com teste |
-| D3 | `IniciarTrecho` preenchia `viatura.Rota` antes de conferir a ocorrência, e a rota ficava para trás após a exceção | `CorredorService.IniciarTrecho` | Viatura com rota fantasma e estado inconsistente (RN06) | Corrigido (#36), com teste que falhava antes |
-| D4 | Hospital inexistente ou viatura sem base válida eram descartados em silêncio no reinício | `Cidade.Reiniciar` | Configuração errada passava sem aviso (RNF12) | Corrigido (#37): o reinício devolve avisos e eles vão ao log |
-| D5 | O log da RN15 escrevia "AMB-01 a sem caminho" | `OcorrenciaService.Registrar` | Mensagem errada no log; nenhum teste cobria esse ramo | Corrigido (#42), com teste |
+| D1 | Erro 400 com texto em inglês quando falta `eixo` ou ele é inválido | `ValidacaoExtensao` | Viola o RNF04; a maquete mostra texto em inglês | Corrigido (#26) |
+| D2 | Cruzamento em branco gerava "Cruzamento  não existe" (dois espaços) | `MalhaService.ObterCruzamento` | Mensagem confusa | Corrigido (#29) |
+| D3 | `IniciarTrecho` preenchia a rota antes de conferir a ocorrência, e a rota sobrava depois da exceção | `CorredorService.IniciarTrecho` | Rota fantasma, estado inconsistente (RN06) | Corrigido (#36) |
+| D4 | Hospital inexistente ou viatura sem base válida eram descartados em silêncio no reinício | `Cidade.Reiniciar` | Configuração errada passava sem aviso (RNF12) | Corrigido (#37) |
+| D5 | O log da RN15 escrevia "AMB-01 a sem caminho" | `OcorrenciaService` | Mensagem errada; nenhum teste cobria o ramo | Corrigido (#42) |
+| D6 | Viatura voltando para a base que chegava a um cruzamento fora da rota ficava com a rota velha: nada recalculava a volta | `ViaturaService.Chegada` (ramo de retorno), hoje `RetornoService.Chegada` | A maquete segue uma rota que não sai de onde a viatura está; na emergência o mesmo caso já era tratado pela RN10 | Corrigido no PR final, com teste que falhava antes |
+| D7 | O `CautelaSeg` do `appsettings.json` nunca chegava à maquete, embora o contrato prometa `cautelaSeg` no `pode-atravessar` | `SemaforoService.PodeAtravessar`, `PodeAtravessarResponse` | A maquete tinha de supor 1 s; mudar a configuração não tinha efeito (RNF12) | Corrigido no PR final, com teste de service e de API |
+| D8 | Viatura que chegava ao local sem rota calculada (a AMB-01 pode ser dirigida à mão) começava o atendimento ainda marcada como "sem caminho"; no trecho 2 ela passava direto pela falha, sem o aviso e a espera de 1 s da RN13 | `ViaturaService.ChegouAoDestino` | Mostrava "sem caminho" durante o atendimento e pulava a regra no trecho 2 | Corrigido no PR final (a chegada apaga a rota e a marca), com teste que falhava antes; achado ao investigar a última mutação que sobrevivia |
 
 ## 2. Code smells no código de produção
 
 | # | Smell | Onde | Risco | Situação |
 |---|---|---|---|---|
-| P1 | Falta linha em branco entre métodos | `ViaturaService` | Leitura | Corrigido (#19) |
-| P2 | Código duplicado: `LiberarTodas` + `IniciarTrecho` repetidos na chegada | `ViaturaService` | Duas cópias para manter | Corrigido (#19, `RefazerTrecho`) |
-| P3 | Código duplicado: montagem da rota em dois services | `ViaturaService`, `CorredorService` | Mudar a regra em um lugar só | Corrigido (#30) |
-| P4 | Código duplicado: blocos que zeram o estado da viatura | `ViaturaService` | Esquecer um campo em um dos blocos | Corrigido (#25) |
-| P5 | Números mágicos (trechos 1/2, espera, criticidade, velocidades) | vários | Valor sem significado | Corrigido (#24, #32) |
-| P6 | Strings mágicas (chaves do `JaLogado`, tags de log) | 8 arquivos | Erro de digitação silencioso | Corrigido (#35, #39) |
-| P7 | `Epsilon` declarado duas vezes | `SemaforoService`, `TemporizadorService` | Os dois podem divergir | Corrigido (#28) |
-| P10 | Efeito colateral antes de validar | `CorredorService.IniciarTrecho` | Ver D3 | Corrigido (#36) |
-| P11 | Mensagem em inglês e detecção frágil por `"The "` | `ValidacaoExtensao` | Ver D1 | Corrigido (#26) |
-| P12 | `Domain` importava DTO da `Application` | `ISimulacaoService` | Camada de dentro dependia da de fora | Corrigido (#31) |
-| P13 | Código morto (`RegraDeNegocioException`, 422 do handler) | `Domain/Exceptions`, `GlobalExceptionHandler` | Confusão sobre o que a API devolve | Corrigido (#27) |
-| P14 | Guardas redundantes | `OcorrenciaService`, `FalhaService` | Ruído; ver nota | Corrigido em parte (#33) |
-| P15 | Defensivos que a API nunca aciona (`?? string.Empty`) | `ViaturaService.Obter`, `OcorrenciaService` | Ruído que esconde o contrato | Corrigido (#29, #42) |
-| P16 | Mensagens com espaço duplo e gramática | `MalhaService`, `OcorrenciaService` | Ver D2 e D5 | Corrigido (#29, #42) |
-| P17 | Configuração inválida descartada em silêncio | `Cidade.Reiniciar` | Ver D4 | Corrigido (#37) |
-| **P8** | Classe grande: 352 linhas e 3 responsabilidades (movimento, atendimento e retorno à base) | `ViaturaService` | Difícil de entender e de testar por partes; cada mudança arrisca as outras duas responsabilidades | **Pendente.** Plano: separar o retorno à base (`TerminarServico`, `IniciarRetorno`, `ChegouNaBase`, `VoltarAPatrulha`) em outro service |
-| **P9** | Métodos longos | `OcorrenciaService.Registrar` (linhas 33 a 107), `CorredorService.IniciarTrecho` (a partir da linha 27) | Várias etapas (validar, escolher viatura, criar a ocorrência, calcular o hospital, abrir corredor) num bloco só | **Pendente.** Plano: extrair uma etapa por método, com o nome da regra |
-| **P18** | A `Chegada` não confere se o cruzamento informado é vizinho da posição anterior (só a `Saida` confere, na linha 47) | `ViaturaService.Chegada` (linha 106) | A maquete pode avisar uma chegada impossível e o estado da viatura pula cruzamentos | **Decisão do time:** vira regra com erro 400/409, ou fica como está porque a maquete é confiável |
-| **P19** | `Cidade.Reiniciar` ainda adiciona à lista `Bases` uma base em cruzamento que não existe (linhas 93 e 94), embora a viatura já ignore essa base | `Cidade.cs` | Lista de bases fica com item inútil; o aviso do #37 já avisa, mas o dado fica | **Pendente**, baixo risco |
-
-Sobre o P14: a guarda `v.IndoPara != id` do `FalhaService` **foi mantida** de propósito. Nenhum teste distingue o caso, e removê-la pode mudar o comportamento de quem já está entrando no cruzamento em falha.
+| P1–P7, P10, P12, P13, P15–P17 | Formatação, duplicações, números e strings mágicas, `Epsilon` duplicado, efeito antes de validar, camadas, código morto, defensivos, mensagens | vários | — | Corrigidos (#19 a #42) |
+| P8 | Classe grande: `ViaturaService` com 352 linhas e três responsabilidades | `ViaturaService` | Cada mudança arriscava as outras responsabilidades | Corrigido no PR final: a volta à base foi para o `RetornoService`; o `ViaturaService` ficou com movimento e atendimento e ganhou `RefazerRota`, usado pela falha e pelo relógio (o `FalhaService` deixou de depender do `CorredorService`) |
+| P9 | Métodos longos (`Registrar` com 75 linhas, `IniciarTrecho` com 87) | `OcorrenciaService`, `CorredorService` | Várias etapas num bloco só | Corrigido (#49, #50), com testes novos antes de mover o código |
+| P11 | Detecção frágil do texto em inglês por `"The "`, `"A non-empty"` e `"request"` | `ValidacaoExtensao` | Mensagem nova do framework passaria em inglês | Corrigido no PR final: o framework é configurado para não mandar o texto em inglês (`AllowInputFormatterExceptionMessages = false` e sem o `[Required]` implícito), e a extensão só traduz o que vem sem texto |
+| P14 | Guardas redundantes | `OcorrenciaService`, `FalhaService` | Ruído | Corrigido em parte (#33); a guarda `v.IndoPara != id` do `FalhaService` fica (ver seção 4) |
+| P18 | A `Chegada` não confere se o cruzamento é vizinho do anterior | `ViaturaService.Chegada` | Estado pode "pular" cruzamentos | **Decidido: não vira regra.** Se um sensor da maquete perder um cruzamento, recusar a chegada deixaria a API presa na posição antiga enquanto a viatura anda. A chegada fora da rota já refaz o trecho (RN10) e, depois do D6, também a volta à base. A decisão ficou escrita no código |
+| P19 | `Cidade.Reiniciar` guardava em `Bases` uma base em cruzamento que não existe | `Cidade.cs` | A maquete recebia uma base fora do mapa | Corrigido no PR final: a base é descartada com aviso RNF12 no log |
+| P20 | Contagem por requisito (`Contar`, `ObterContagem`, `Cidade.Contagem`) herdada do protótipo: calculada a cada evento e troca de semáforo, mas nenhuma rota a devolve | `LogEventosService`, `SemaforoService`, `CorredorService`, `ViaturaService` | Código e custo sem uso; só os testes liam | Removida no PR final (a maquete conta pelas tags do log), junto com 5 constantes de `Tags` que ficaram sem uso |
+| P21 | Código morto no retorno: o ramo de patrulha do `ChegouNaBase` nunca roda (só reserva entra em retorno), duas atribuições repetiam o que quem chama já garante, e o `LimparRota` do `VoltarAPatrulha` ficou repetido depois do conserto do D8 | `ViaturaService`, `RetornoService` | Leitura enganosa | Removido no PR final (achado pela mutação) |
+| P22 | Interfaces expunham métodos que ninguém de fora chama | `IViaturaService` (`Obter`, `TerminarServico`, `IniciarRetorno`, `ChegouNaBase`, `VoltarAPatrulha`), `ICorredorService.VerificarConflito`, `IMalhaService.Vizinho` | Contrato maior que o uso; convida a chamar por fora | Corrigido no PR final |
+| P23 | Strings soltas em produção: preposição escolhida por texto (`"a"`, `"por"`...), caso de uso do log deduzido do texto da URL (`"/saida"`, `"/ocorrencias"`), listas escritas à mão nas mensagens (`"1, 2 ou 3"`, `"Ambulancia ou Bombeiros"`), `"GET"` | `ViaturaService`, `RegistroChamadaFilter`, `OcorrenciaService`, `LogController` | Erro de digitação ou rota renomeada passam sem o compilador avisar; mensagem desatualiza quando a regra muda | Corrigido no PR final: enum `Preposicao`, tipo do controller, listas montadas das constantes e do enum, `HttpMethods.Get` |
+| P24 | Helper de texto estático dentro de um service e usado por outro (`ViaturaService.NomeBase`, `SemaforoService.NomeEixo`); "A, B e C" escrito duas vezes de jeitos diferentes | `ViaturaService`, `SemaforoService`, `SimulacaoService`, `OcorrenciaService` | Dependência escondida entre services; três viaturas ocupadas saíam "A e B e C" | Corrigido no PR final: `TextoDoLog` |
+| P25 | Código duplicado: o mesmo laço duas vezes no `HospitalMaisProximo` | `MalhaService` | Duas cópias para manter | Corrigido no PR final: `MaisProximo` |
+| P26 | Formatação: linhas em branco faltando (duas vieram dos PRs #49 e #50) e alinhamento com espaços | `OcorrenciaService`, `MalhaService`, `CorredorService`, `GlobalExceptionHandler` | Leitura | Corrigido no PR final |
+| P27 | Sugestões do Visual Studio: 117 avisos de nível informação (coleções no formato antigo, construtores que podem ser primários, parâmetro sem uso no `LogController`, `public partial class Program` que o .NET 10 dispensa, log que monta os argumentos sem checar o nível) | todo o projeto | Ruído no editor e código mais longo que o necessário | Corrigido no PR final: `dotnet format --verify-no-changes --severity info` sai limpo. O construtor primário mantém os campos `readonly` |
+| P28 | O `SimulacaoService` ficava fora da cobertura com a justificativa de que "não tem regra de negócio", mas ele valida a velocidade (RNF04) e avisa a configuração descartada (RNF12); o `Controlar` não tinha teste | `coverlet.runsettings` | Regra sem teste e fora do portão | Corrigido no PR final: entra na cobertura e ganhou testes |
+| P29 | Pacote de teste sem uso (`Microsoft.Extensions.TimeProvider.Testing`) | `CorredorVerde.Tests.csproj` | Dependência à toa | Removido no PR final |
+| P30 | Limites do log (3000 guardados, 300 listados) privados e sem teste | `LogEventosService` | Mudança silenciosa no que a maquete recebe | Corrigido no PR final: constantes públicas e testes |
 
 ## 3. Smells nos testes
 
-| # | Smell | Onde | Situação |
-|---|---|---|---|
-| T1 | Números mágicos de tempo | `SemaforoServiceTests`, `TemporizadorServiceTests`, `ViaturaApiTests` | Corrigido em parte (#41): constantes em `TemposDeTeste`. Sobraram alguns `Avancar(2.0)`, `3.0`, `3.5`, `0.5`, `0.6` |
-| T2 | Ids de viatura escritos à mão | 8 arquivos | Corrigido (#40): `IdsDasViaturas` |
-| T3 | Variável `f` genérica em 330 pontos | 8 arquivos | Corrigido (#34): `cenario` |
-| T7 | Faltava fronteira da criticidade | `OcorrenciaServiceTests` | Corrigido em parte (#20); RN11 por criticidade no #45 |
-| T11 | Testes repetidos | suíte inteira | Corrigido em parte (#13, #22) |
-| **T4** | Comparação de mensagem exata: 21 usos de `LogTem("texto completo")` | vários | **Pendente.** Risco: o teste quebra por mudança de redação, não de regra. Plano: conferir só o trecho que carrega a regra |
-| **T5** | Teste de ponta a ponta com 13 `Assert` | `ViaturaApiTests` | **Pendente.** Plano: dividir ou assumir como ponta a ponta |
-| **T6** | Vários Act + Assert em sequência | `SemaforoServiceTests` (RN03, linha 58; RN02, linha 32) | **Pendente.** Plano: um `Theory` com os instantes de tempo |
-| **T8** | Testes de API que só confirmam formato ou status | `LogApiTests`, `SimulacaoApiTests` | **Pendente**, a conferir. A cobertura exigida pelo CI vem só dos services, então esses testes não pesam no portão |
-| **T9** | Assertiva fraca (`NotNull`/`NotEmpty`) em 13 pontos | vários | **Pendente.** A maioria é guarda antes de outras verificações; revisar um a um |
-| **T10** | Preparação longa em `ViaturaServiceTests` (285 linhas, 14 testes) | `ViaturaServiceTests` | **Pendente.** Plano: mover trechos para helpers do `CidadeFactory` |
+| # | Smell | Situação |
+|---|---|---|
+| T1 | Números mágicos de tempo | Corrigido (#41 e PR final): tempos em `TemposDeTeste`, constantes locais para os valores próprios de cada teste (ex.: os 5 s e 1 s da RNF12) |
+| T2 | Valores importantes escondidos | Corrigido (#40 e PR final): ids, bases e hospitais (`LugaresDeTeste`), rotas da API (`RotasDaApi`), tags (`Tags`) e tipos (`nameof(TipoViatura.X)`) |
+| T3 | Nome genérico (`var f`) | Corrigido (#34) |
+| T4 | Comparação de mensagem exata (21 usos) | Corrigido no PR final: `ConferirNoLog(tag, trechos)` confere a regra e os trechos que importam; erros conferem o trecho que carrega a regra |
+| T5 | Teste de ponta a ponta com 13 `Assert` | Corrigido no PR final: três testes, um por etapa (chegada ao local, ida ao hospital, encerramento) |
+| T6 | Vários Act + Assert em sequência | Corrigido no PR final: `Theory` com os instantes de tempo ou testes separados (semáforo, relógio, hospital, corredor) |
+| T7 | Fronteiras faltando | Corrigido (#20, #45 e PR final): velocidade 0, 3 e 8, limites do log |
+| T8 | Teste de infraestrutura como regra | Verificado: `LogApiTests` prova o RNF05 e `SimulacaoApiTests` a parte da API do RNF08; os dois ficam, com as contagens tiradas da própria cidade |
+| T9 | Assertiva fraca (`NotNull`, `NotEmpty`) | Corrigido no PR final: verificação do valor esperado; nos helpers, exceção com mensagem clara |
+| T10 | Preparação longa no `ViaturaServiceTests` | Corrigido no PR final: helpers no `CidadeFactory`; os testes de volta à base foram para o `RetornoServiceTests` |
+| T11 | Testes repetidos | Corrigido (#13, #22); reavaliado no fim, sem repetição |
+| T12 | Comparação com texto inventado pelo helper (`"nenhuma"`, `"sem caminho"`, `"AMB-01 (LO)"`) | Corrigido no PR final: helpers tipados (`ReservasDe`, `Rota.Cruzamentos()`) |
+| T13 | Índice escondido (`Cidade.Ocorrencias[0]`) | Corrigido no PR final: `OcorrenciaAtual()` |
+| T14 | Código morto nos helpers (`ajustarServicos`, `Emergencias`, `LerLog`, `SemaforoDe` no `ApiFactory`) | Removido no PR final |
+| T15 | Lacunas achadas pela mutação | Corrigido no PR final: os casos de teste passaram de 91 para 164 com testes novos (volta à base, pausa e velocidade, falha no destino e na entrada do cruzamento, hospital passando pela falha, limites do log, mensagens de recusa, saída entre não vizinhos, viatura inexistente) |
+| T16 | RNF02 sem teste automático | Corrigido no PR final: uma hora de simulação com emergências e falhas, conferindo a RN01 e a RN02 a cada passo |
 
-Verificado e **sem problema**: não há `Task.Delay`, `Thread.Sleep`, `DateTime.Now` nem `Random` nos testes (o tempo é simulado); não há mocks; cada teste cria a sua própria cidade, sem estado compartilhado.
+**Política para strings nos testes** (decidida no PR final): valores com papel no cenário têm nome (`IdsDasViaturas`, `LugaresDeTeste`, `TemposDeTeste`, `RotasDaApi`, `Tags`); as coordenadas da grade (C1 a C20) ficam escritas, porque são o próprio desenho do cenário e um nome como `C12 = "C12"` não diria nada; mensagens são conferidas por trecho. `DisplayName` e `Trait` são documentação do teste e ficam em texto.
 
-## 4. Resumo
+## 4. Decisões aceitas (sem mudança)
 
-- Os PRs de revisão mesclados vão do #18 ao #45; eles corrigiram 5 defeitos reais, cada um com teste que falhava antes.
-- Suíte de **82 testes**; cobertura de linhas dos services acima do mínimo de 80% do CI.
-- **Pendentes:** P8, P9, P19, T4, T5, T6, T8, T9, T10 e a decisão do P18.
-- O exercício das sabotagens está em `docs/resumo-das-sabotagens.md`.
+- **Gênero pelo nome da base:** o `TextoDoLog` trata como masculino o nome que começa com "Quartel". A configuração não traz o gênero; uma base nova com nome masculino diferente sairia com artigo feminino.
+- **Mutações equivalentes, analisadas e fora da rodada:** as guardas `v.IndoPara != id` e `r.Cruzamento != v.Base` no ramo de retorno do `FalhaService` (a volta refeita sai igual) e o `LiberarTodas` do `ChegouAoDestino` (o último cruzamento já foi liberado na chegada). Ficam como atalho e garantia, sem mudar o resultado.
+- **Requisitos de tela (RNF09, RNF10):** conferidos pelo roteiro manual no README da maquete.
+
+## 5. Números do fechamento
+
+- Testes: 164 passando (eram 91 no começo do PR final e 82 antes do P9).
+- Cobertura dos services, agora com o `SimulacaoService` (portão do CI: 80% das linhas): 99,6% das linhas e 97,8% dos ramos (antes: 93,8% e 84,5%).
+- Mutação, rodada final: 125 quebras em 12 arquivos; 104 pegas de primeira; as 21 que sobreviveram viraram 20 testes novos e o defeito D8. Antes de mover código, mais 37 quebras no retorno, no `Program.cs` e no filtro de log (as 21 do retorno que passavam viraram os testes do `RetornoServiceTests`). No fim, nenhuma quebra da rodada passa sem teste falhar.
+- `dotnet build` sem avisos e `dotnet format --verify-no-changes --severity info` sem sugestões.
+- Defeitos reais: 8 (D1 a D8), todos com teste que falhava antes do conserto.
